@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Предметы — Портал ГГУ</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .subject-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 12px;
+      background: #ffffff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .subject-card h3 {
+      color: var(--primary-red);
+      margin-bottom: 6px;
+      font-size: 1.1rem;
+    }
+    .subject-card .teacher {
+      font-size: 0.85rem;
+      color: #666;
+      margin-bottom: 10px;
+    }
+    .subject-section {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+    .subject-section h4 {
+      font-size: 0.9rem;
+      color: var(--primary-red);
+      margin-bottom: 6px;
+    }
+    .subject-section ul {
+      margin: 0;
+      padding-left: 20px;
+      font-size: 0.9rem;
+      color: #333;
+    }
+    .subject-section li { margin-bottom: 4px; }
+    .empty {
+      text-align: center;
+      color: #888;
+      padding: 20px;
+      font-size: 0.9rem;
+    }
+    .lang-select {
+      background: rgba(255,255,255,0.2);
+      color: white;
+      border: 1px solid white;
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      outline: none;
+    }
+    .lang-select option { color: black; }
+
+    .toast-container {
+      position: fixed; top: 70px; right: 16px; z-index: 1000;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .toast {
+      display: flex; align-items: flex-start; gap: 8px;
+      background: #ffffff; color: var(--text-dark);
+      border-left: 4px solid var(--primary-red);
+      border-radius: 6px; padding: 12px 16px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+      font-size: 0.9rem; max-width: 320px;
+      opacity: 0; transform: translateX(40px);
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: auto;
+    }
+    .toast.show { opacity: 1; transform: translateX(0); }
+    .toast.hide { opacity: 0; transform: translateX(40px); }
+    .toast.success { border-left-color: #2e7d32; }
+    .toast.error { border-left-color: #c62828; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 data-i18n="subjects_title">Предметы</h1>
+    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+      <select class="lang-select" id="lang-switcher" onchange="changeLang(this.value)">
+        <option value="ru">🇷🇺 Русский</option>
+        <option value="be">🇧🇾 Беларуская</option>
+        <option value="en">🇬🇧 English</option>
+        <option value="fr">🇫🇷 Français</option>
+        <option value="tk">🇹🇲 Türkmen</option>
+      </select>
+      <a href="index.html" class="header-back-btn" data-i18n="btn_back">← Назад</a>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2 id="page-title" data-i18n="subjects_title">Предметы</h2>
+      <p id="subtitle" style="color:#666; font-size:0.9rem; margin-bottom:12px;"></p>
+      <div id="subjects-container"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="i18n.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const user = getCurrentUser();
+    if (!user) window.location.href = 'login.html';
+
+    const currentLang = localStorage.getItem('site_lang') || 'ru';
+    document.getElementById('lang-switcher').value = currentLang;
+
+    function changeLang(lang) {
+      localStorage.setItem('site_lang', lang);
+      applyLanguage();
+      renderSubjects();
+    }
+
+    function renderSubjects() {
+      const container = document.getElementById('subjects-container');
+      const subtitle = document.getElementById('subtitle');
+      container.innerHTML = '';
+
+      let groups = [];
+      if (user.role === 'student') {
+        groups = [user.group];
+        subtitle.textContent = 'Группа ' + user.group;
+      } else if (user.role === 'teacher') {
+        // Преподаватель — группы, в которых он ведёт (из teacherSubjects)
+        const ts = DATA.teacherSubjects[user.fio] || {};
+        groups = Object.keys(ts);
+        subtitle.textContent = 'Ваши группы: ' + groups.join(', ');
+      } else {
+        // Админ — все группы
+        groups = Object.keys(DATA.subjects);
+        subtitle.textContent = 'Все группы';
+      }
+
+      if (!groups.length) {
+        container.innerHTML = '<div class="empty">' + t('nothing_found') + '</div>';
+        return;
+      }
+
+      let hasAny = false;
+
+      groups.forEach(group => {
+       let subjects = getSubjects(group);
+
+        // Для преподавателя — только его предметы
+        if (user.role === 'teacher') {
+          const allowed = DATA.teacherSubjects[user.fio]?.[group] || [];
+          subjects = subjects.filter(s => allowed.includes(s.name));
+        }
+
+        subjects.forEach(s => {
+          hasAny = true;
+          const card = document.createElement('div');
+          card.className = 'subject-card';
+          card.innerHTML = `
+            <h3>${s.name}</h3>
+            <div class="teacher">${s.teacher} ${user.role !== 'student' ? '• ' + group : ''}</div>
+
+            ${s.literature && s.literature.length ? `
+              <div class="subject-section">
+                <h4 data-i18n="literature">Литература</h4>
+                <ul>${s.literature.map(l => `<li>${l}</li>`).join('')}</ul>
+              </div>` : ''}
+
+            ${s.lectures && s.lectures.length ? `
+              <div class="subject-section">
+                <h4 data-i18n="lectures">Лекции</h4>
+                <ul>${s.lectures.map(l => `<li>${l}</li>`).join('')}</ul>
+              </div>` : ''}
+
+            ${s.labs && s.labs.length ? `
+              <div class="subject-section">
+                <h4 data-i18n="labs">Лабораторные</h4>
+                <ul>${s.labs.map(l => `<li>${l}</li>`).join('')}</ul>
+              </div>` : ''}
+          `;
+          container.appendChild(card);
+        });
+      });
+
+      if (!hasAny) {
+        container.innerHTML = '<div class="empty">' + t('nothing_found') + '</div>';
+      }
+
+      applyLanguage();
+    }
+
+    renderSubjects();
+    applyLanguage();
+  </script>
+</body>
+</html>

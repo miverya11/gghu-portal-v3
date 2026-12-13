@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Портал ГГУ — Главная</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .notif-item.unread { background: #fff5f6; font-weight: 600; }
+    .notif-item .notif-date { font-size: 0.75rem; color: #888; display: block; margin-top: 4px; }
+    .nav-buttons { display: grid; grid-template-columns: 1fr; gap: 12px; margin: 16px 0; }
+    @media (min-width: 768px) { .nav-buttons { grid-template-columns: repeat(4, 1fr); } }
+
+    .header-icons { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .header-icons .icon-btn {
+      position: relative; cursor: pointer; font-size: 1.4rem;
+      background: none; border: none; color: white; padding: 0; line-height: 1;
+    }
+    .header-icons .icon-btn .badge {
+      position: absolute; top: -6px; right: -8px;
+      background: white; color: var(--primary-red);
+      font-size: 0.7rem; font-weight: bold; border-radius: 50%;
+      padding: 1px 5px; min-width: 16px; text-align: center;
+    }
+    .header-icons .icon-btn .badge.hidden { display: none; }
+
+    .lang-select {
+      background: rgba(255,255,255,0.2); color: white; border: 1px solid white;
+      border-radius: 4px; padding: 4px 8px; font-size: 0.9rem; cursor: pointer; outline: none;
+    }
+    .lang-select option { color: black; }
+
+    .search-block { position: relative; margin-bottom: 16px; display: flex; gap: 8px; }
+    .search-block input { margin: 0; flex: 1; padding-right: 40px; }
+    .search-icon {
+      position: absolute; right: 130px; top: 50%; transform: translateY(-50%);
+      font-size: 1.1rem; color: #888; pointer-events: none;
+    }
+    .search-btn {
+      background: var(--primary-red); color: white; border: none; padding: 0 16px;
+      border-radius: 6px; font-size: 1rem; cursor: pointer; white-space: nowrap;
+    }
+    .search-btn:hover { background: var(--dark-red); }
+
+    .search-results {
+      position: absolute; top: 100%; left: 0; right: 0;
+      background: white; border: 1px solid var(--border); border-radius: 0 0 8px 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1); max-height: 320px; overflow-y: auto;
+      z-index: 50; display: none;
+    }
+    .search-results.open { display: block; }
+    .search-result {
+      padding: 10px 12px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 0.9rem;
+    }
+    .search-result:last-child { border-bottom: none; }
+    .search-result:hover { background: var(--gray); }
+    .search-result .type { font-size: 0.7rem; color: var(--primary-red); font-weight: 700; text-transform: uppercase; }
+    .search-result .title { font-weight: 600; }
+    .search-result .sub { font-size: 0.8rem; color: #666; }
+    .starosta-badge { display: inline-block; background: var(--primary-red); color: white; font-size: 0.65rem; padding: 1px 6px; border-radius: 8px; margin-left: 6px; vertical-align: middle; }
+
+    .group-view .member { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); align-items: center; gap: 8px; }
+    .group-view .member:last-child { border-bottom: none; }
+    .group-view .member .name { font-weight: 600; font-size: 0.9rem; }
+    .group-view .member a { color: var(--primary-red); font-size: 0.85rem; text-decoration: none; }
+    .group-view .member a:hover { text-decoration: underline; }
+
+    .news-item { cursor: pointer; padding: 8px; border-radius: 6px; transition: background 0.2s; position: relative; }
+    .news-item:hover { background: var(--gray); }
+    .news-item .news-img { width: 100%; max-height: 180px; object-fit: cover; border-radius: 6px; margin: 6px 0; }
+    .admin-tools { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+    .admin-tools .btn { padding: 4px 10px; font-size: 0.8rem; }
+
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 500; align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: white; border-radius: 8px; padding: 20px; max-width: 600px; width: 100%; max-height: 88vh; overflow-y: auto; }
+    .modal h3 { color: var(--primary-red); margin-bottom: 12px; }
+
+    .toast-container { position: fixed; top: 70px; right: 16px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast { display: flex; align-items: flex-start; gap: 8px; background: #ffffff; color: var(--text-dark); border-left: 4px solid var(--primary-red); border-radius: 6px; padding: 12px 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.18); font-size: 0.9rem; max-width: 320px; opacity: 0; transform: translateX(40px); transition: opacity 0.3s, transform 0.3s; pointer-events: auto; }
+    .toast.show { opacity: 1; transform: translateX(0); }
+    .toast.hide { opacity: 0; transform: translateX(40px); }
+    .toast.success { border-left-color: #2e7d32; }
+    .toast.error { border-left-color: #c62828; }
+
+    .search-inline { position: relative; margin-bottom: 12px; }
+    .search-inline input { margin: 0; padding-right: 34px; }
+    .search-inline .icon { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #888; pointer-events: none; }
+
+    .list-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 10px 12px; border-bottom: 1px solid var(--border); cursor: pointer;
+      transition: background 0.15s; border-radius: 4px;
+    }
+    .list-row:last-child { border-bottom: none; }
+    .list-row:hover { background: #f3f3f3; }
+    .list-row .name { font-weight: 600; font-size: 0.9rem; }
+    .list-row .sub { font-size: 0.8rem; color: #666; }
+    .list-row .del-btn {
+      color: var(--primary-red); font-weight: 700; border: none; background: none;
+      cursor: pointer; font-size: 1rem; padding: 2px 6px;
+    }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    .back-btn {
+      background: none; border: 1px solid var(--border); border-radius: 6px;
+      padding: 6px 12px; cursor: pointer; font-size: 0.85rem; margin-bottom: 10px;
+      color: var(--text-dark);
+    }
+    .back-btn:hover { background: var(--gray); }
+
+    .person-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 12px; border-bottom: 1px solid var(--border); gap: 8px;
+    }
+    .person-row:last-child { border-bottom: none; }
+    .person-row .name { font-size: 0.9rem; }
+    .person-row .del-btn {
+      color: var(--primary-red); font-weight: 700; border: none; background: none;
+      cursor: pointer; font-size: 1rem; padding: 2px 6px;
+    }
+
+    .add-row {
+      display: flex; gap: 6px; margin-top: 10px; align-items: center; flex-wrap: wrap;
+    }
+    .add-row input, .add-row select { flex: 1; margin: 0; min-width: 120px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 data-i18n="portal">ГГУ им. Ф. Скорины</h1>
+    <div class="header-icons">
+      <select class="lang-select" id="lang-switcher" onchange="changeLang(this.value)">
+        <option value="ru">🇷🇺 Русский</option>
+        <option value="be">🇧🇾 Беларуская</option>
+        <option value="en">🇬🇧 English</option>
+        <option value="fr">🇫🇷 Français</option>
+        <option value="tk">🇹🇲 Türkmen</option>
+      </select>
+      <button class="icon-btn" title="Важные сообщения" onclick="window.location.href='messenger.html#important'">❗<span class="badge hidden" id="important-badge">0</span></button>
+      <button class="icon-btn" title="Сообщения" onclick="window.location.href='messenger.html'">💬<span class="badge hidden" id="chat-badge">0</span></button>
+      <button class="icon-btn" title="Уведомления" onclick="toggleNotif()">🔔<span class="badge hidden" id="notif-badge">0</span></button>
+      <button class="icon-btn" title="Настройки" onclick="window.location.href='settings.html'">⚙️</button>
+    </div>
+  </header>
+
+  <div class="notif-dropdown" id="notif-dropdown"></div>
+
+  <div class="container">
+    <div class="search-block">
+      <input type="text" id="search-input" data-i18n="search_placeholder" placeholder="Поиск людей, групп, новостей..." oninput="doSearch(this.value)">
+      <span class="search-icon">🔍</span>
+      <button class="search-btn" data-i18n="btn_find" onclick="doSearch(document.getElementById('search-input').value)">Найти</button>
+      <div class="search-results" id="search-results"></div>
+    </div>
+
+    <div class="nav-buttons" id="nav-buttons"></div>
+
+    <div id="admin-actions" style="display:none; margin-bottom:16px; gap:10px; flex-wrap:wrap;">
+      <button class="btn" onclick="openGroupsModal()">👥 Группы</button>
+      <button class="btn" onclick="openTeachersModal()">👨‍🏫 Преподаватели</button>
+      <a href="admin-schedule.html" class="btn">📅 Расписание (админ)</a>
+      <button class="btn" onclick="openSendImportant()">📢 Важное сообщение</button>
+    </div>
+
+    <div class="card group-view" id="group-view" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h2 id="group-title">Группа</h2>
+        <button class="btn btn-secondary" style="padding:4px 10px; font-size:0.8rem;" onclick="document.getElementById('group-view').style.display='none'">✕</button>
+      </div>
+      <div id="group-content"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+        <h2 data-i18n="news" style="margin:0;">Новости ГГУ</h2>
+        <button class="btn" id="btn-add-news" style="display:none; font-size:0.85rem;" onclick="openNewsEdit(null)">➕ Добавить новость</button>
+      </div>
+      <div id="news-list"></div>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="hotlines">Горячие линии</h2>
+      <div id="hotlines-list"></div>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="admin">Администрация</h2>
+      <div id="admin-list"></div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="news-modal">
+    <div class="modal">
+      <h3 id="news-modal-title">Новость</h3>
+      <label>Заголовок</label>
+      <input type="text" id="news-title" placeholder="Заголовок новости">
+      <label>Текст</label>
+      <textarea id="news-text" rows="5" placeholder="Текст новости"></textarea>
+      <label>Дата</label>
+      <input type="date" id="news-date">
+      <label>Теги (через запятую)</label>
+      <input type="text" id="news-tags" placeholder="учеба, семестр">
+      <label>Фото (необязательно)</label>
+      <input type="file" accept="image/*" id="news-photo">
+      <div id="news-photo-preview" style="margin-top:8px;"></div>
+
+      <div style="display:flex; gap:10px; margin-top:14px;">
+        <button class="btn" onclick="saveNews()">Сохранить</button>
+        <button class="btn btn-secondary" onclick="closeNewsModal()">Отмена</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="important-modal">
+    <div class="modal">
+      <h3>Отправить важное сообщение</h3>
+      <label>Кому</label>
+      <div class="search-inline">
+        <input type="text" id="imp-search" placeholder="Поиск по ФИО..." oninput="filterImportantUsers(this.value)">
+        <span class="icon">🔍</span>
+      </div>
+      <select id="imp-to" size="6" style="height:auto; min-height:140px;">
+        <option value="__all__">📢 Всем</option>
+      </select>
+      <label style="margin-top:8px;">Текст</label>
+      <textarea id="imp-text" rows="5" placeholder="Введите сообщение"></textarea>
+
+      <label style="margin-top:8px;">Прикрепить файл (необязательно, до 2 МБ)</label>
+      <input type="file" id="imp-file" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg">
+      <div id="imp-file-name" style="font-size:0.8rem; color:#666; margin-top:4px;"></div>
+
+      <div style="display:flex; gap:10px; margin-top:14px;">
+        <button class="btn" onclick="sendImportantAdmin()">Отправить</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('important-modal').classList.remove('open')">Отмена</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="simple-modal">
+    <div class="modal">
+      <h3 id="simple-title">Изменить</h3>
+      <div id="simple-fields"></div>
+      <div style="display:flex; gap:10px; margin-top:14px;">
+        <button class="btn" onclick="saveSimple()">Сохранить</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('simple-modal').classList.remove('open')">Отмена</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="groups-modal">
+    <div class="modal">
+      <h3>👥 Группы</h3>
+
+      <div class="screen active" id="groups-screen-list">
+        <div class="search-inline">
+          <input type="text" id="groups-search" placeholder="Поиск группы..." oninput="renderGroupsList(this.value)">
+          <span class="icon">🔍</span>
+        </div>
+        <div id="groups-list" style="max-height: 300px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px;"></div>
+
+        <h4 style="color:var(--primary-red); margin-top:14px;">Добавить группу</h4>
+        <div class="add-row">
+          <input type="text" id="new-group-name" placeholder="Например: ИТП-22">
+          <button class="btn" onclick="addGroup()">Добавить</button>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:14px;">
+          <button class="btn btn-secondary" onclick="document.getElementById('groups-modal').classList.remove('open')">Закрыть</button>
+        </div>
+      </div>
+
+      <div class="screen" id="groups-screen-detail">
+        <button class="back-btn" onclick="showGroupScreen('list')">← К списку групп</button>
+        <h4 style="color:var(--primary-red); margin-bottom:8px;" id="group-detail-title"></h4>
+
+        <p style="font-size:0.9rem;"><b>Староста:</b> <span id="group-detail-starosta"></span>
+          <button class="btn btn-secondary" style="padding:2px 8px; font-size:0.75rem; margin-left:6px;" onclick="toggleStarosta()">Изменить</button>
+        </p>
+        <p style="font-size:0.9rem;"><b>Куратор:</b> <span id="group-detail-kurator"></span>
+          <button class="btn btn-secondary" style="padding:2px 8px; font-size:0.75rem; margin-left:6px;" onclick="toggleKurator()">Изменить</button>
+        </p>
+
+        <h4 style="color:var(--primary-red); margin-top:14px;">Студенты</h4>
+        <div class="search-inline" style="margin-top:6px;">
+          <input type="text" id="students-search" placeholder="Поиск студента..." oninput="renderStudentsList(this.value)">
+          <span class="icon">🔍</span>
+        </div>
+        <div id="students-list" style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:6px;"></div>
+
+        <div class="add-row" style="margin-top:10px;">
+          <input type="text" id="new-student-name" placeholder="ФИО студента">
+          <button class="btn" onclick="addStudentToGroup()">Добавить</button>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:14px;">
+          <button class="btn" onclick="document.getElementById('groups-modal').classList.remove('open')">Закрыть</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="teachers-modal">
+    <div class="modal">
+      <h3>👨‍🏫 Преподаватели</h3>
+
+      <div class="screen active" id="teachers-screen-list">
+        <div class="search-inline">
+          <input type="text" id="teachers-search" placeholder="Поиск преподавателя..." oninput="renderTeachersList(this.value)">
+          <span class="icon">🔍</span>
+        </div>
+        <div id="teachers-list" style="max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px;"></div>
+
+        <div style="display:flex; gap:10px; margin-top:14px;">
+          <button class="btn btn-secondary" onclick="document.getElementById('teachers-modal').classList.remove('open')">Закрыть</button>
+        </div>
+      </div>
+
+      <div class="screen" id="teachers-screen-detail">
+        <button class="back-btn" onclick="showTeacherScreen('list')">← К списку преподавателей</button>
+        <h4 style="color:var(--primary-red); margin-bottom:8px;" id="teacher-detail-title"></h4>
+
+        <h4 style="color:var(--primary-red);">Предметы</h4>
+        <div id="teacher-subjects-list" style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:6px; margin-top:6px;"></div>
+
+        <h4 style="color:var(--primary-red); margin-top:14px;">Добавить предмет</h4>
+        <div class="add-row">
+          <select id="teacher-new-group"></select>
+          <input type="text" id="teacher-new-subject" placeholder="Название предмета">
+          <button class="btn" onclick="addTeacherSubject()">Добавить</button>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:14px;">
+          <button class="btn" onclick="document.getElementById('teachers-modal').classList.remove('open')">Закрыть</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="i18n.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const currentLang = localStorage.getItem('site_lang') || 'ru';
+    document.getElementById('lang-switcher').value = currentLang;
+
+    function changeLang(lang) {
+      localStorage.setItem('site_lang', lang);
+      applyLanguage();
+      renderNav();
+    }
+
+    const user = getCurrentUser();
+    if (!user) window.location.href = 'login.html';
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const icons = { info: 'ℹ️', success: '✅', error: '❌' };
+      const toast = document.createElement('div');
+      toast.className = 'toast ' + type;
+      toast.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${message}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.add('show'));
+      setTimeout(() => {
+        toast.classList.remove('show');
+        toast.classList.add('hide');
+        setTimeout(() => toast.remove(), 400);
+      }, 3000);
+    }
+
+    function renderNav() {
+      const nav = document.getElementById('nav-buttons');
+      if (user.role === 'student') {
+        nav.innerHTML = `
+          <a href="schedule.html" class="btn" data-i18n="schedule">${t('schedule')}</a>
+          <a href="grades.html" class="btn" data-i18n="grades">${t('grades')}</a>
+          <a href="subjects.html" class="btn" data-i18n="subjects">${t('subjects')}</a>
+          <a href="messenger.html" class="btn btn-secondary" data-i18n="messages">${t('messages')}</a>`;
+      } else if (user.role === 'teacher') {
+        nav.innerHTML = `
+          <a href="teacher-schedule.html" class="btn" data-i18n="teacher_schedule">${t('teacher_schedule')}</a>
+          <a href="grades.html" class="btn" data-i18n="teacher_journal">${t('teacher_journal')}</a>
+          <a href="subjects.html" class="btn" data-i18n="subjects">${t('subjects')}</a>
+          <a href="schedule.html" class="btn btn-secondary" data-i18n="teacher_groups">${t('teacher_groups')}</a>`;
+      } else {
+        nav.innerHTML = '';
+        document.getElementById('admin-actions').style.display = 'flex';
+        document.getElementById('btn-add-news').style.display = 'inline-block';
+      }
+    }
+
+    renderNav();
+    applyLanguage();
+
+    function renderNews() {
+      const newsList = document.getElementById('news-list');
+      const news = loadFromStorage('news') || DATA.news;
+      newsList.innerHTML = '';
+      if (!news.length) { newsList.innerHTML = '<p style="color:#888;">Новостей пока нет.</p>'; return; }
+      news.slice().reverse().forEach(n => {
+        const div = document.createElement('div');
+        div.className = 'news-item';
+        div.innerHTML = `
+          <div class="date" style="font-size:0.8rem; color:#888;">${n.date}</div>
+          <div class="title" style="font-weight:600;">${n.title}</div>
+          <div class="text" style="font-size:0.9rem; color:#444;">${(n.text || '').slice(0, 120)}...</div>
+          ${n.photo ? `<img src="${n.photo}" class="news-img">` : ''}
+        `;
+        div.onclick = (e) => {
+          if (!e.target.closest('.admin-tools')) window.location.href = 'news.html?id=' + n.id;
+        };
+        if (user.role === 'admin') {
+          const tools = document.createElement('div');
+          tools.className = 'admin-tools';
+          tools.innerHTML = `<button class="btn btn-secondary">✏️ Изменить</button><button class="btn btn-secondary">🗑 Удалить</button>`;
+          const [editBtn, delBtn] = tools.querySelectorAll('button');
+          editBtn.addEventListener('click', (e) => { e.stopPropagation(); openNewsEdit(n.id); });
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!confirm('Удалить новость «' + n.title + '»?')) return;
+            let all = loadFromStorage('news') || DATA.news.slice();
+            all = all.filter(x => x.id !== n.id);
+            saveToStorage('news', all);
+            renderNews();
+            showToast('Новость удалена.', 'success');
+          });
+          div.appendChild(tools);
+        }
+        newsList.appendChild(div);
+      });
+    }
+    renderNews();
+
+    function renderHotlines() {
+      const list = document.getElementById('hotlines-list');
+      const hotlines = loadFromStorage('hotlines') || DATA.hotlines;
+      list.innerHTML = '';
+      hotlines.forEach((h, i) => {
+        const div = document.createElement('div');
+        div.className = 'hotline';
+        div.innerHTML = `<span>${h.label}</span><strong>${h.phone}</strong>`;
+        if (user.role === 'admin') {
+          const btn = document.createElement('button');
+          btn.className = 'btn btn-secondary';
+          btn.style.cssText = 'padding:2px 8px; font-size:0.75rem; margin-left:8px;';
+          btn.textContent = '✏️';
+          btn.onclick = () => openHotlineEdit(i);
+          div.appendChild(btn);
+        }
+        list.appendChild(div);
+      });
+    }
+    renderHotlines();
+
+    function renderAdminList() {
+      const list = document.getElementById('admin-list');
+      const admins = loadFromStorage('administration') || DATA.administration;
+      list.innerHTML = '';
+      admins.forEach((a, i) => {
+        const div = document.createElement('div');
+        div.className = 'hotline';
+        div.style.cssText = 'flex-direction:column; align-items:flex-start; gap:4px;';
+        div.innerHTML = `
+          <span><strong>${a.name}</strong></span>
+          <span style="font-size:0.85rem; color:#666;">${a.post}</span>
+          <span style="font-size:0.85rem;">Тел: ${a.phone} ${a.email ? '• Email: ' + a.email : ''}</span>
+        `;
+        if (user.role === 'admin') {
+          const btn = document.createElement('button');
+          btn.className = 'btn btn-secondary';
+          btn.style.cssText = 'padding:2px 8px; font-size:0.75rem; margin-top:4px;';
+          btn.textContent = '✏️ Изменить';
+          btn.onclick = () => openAdminEdit(i);
+          div.appendChild(btn);
+        }
+        list.appendChild(div);
+      });
+    }
+    renderAdminList();
+
+    function renderNotifs() {
+      const notifs = getNotifications(user.group || null);
+      const badge = document.getElementById('notif-badge');
+      const dropdown = document.getElementById('notif-dropdown');
+      if (!notifs.length) { badge.classList.add('hidden'); dropdown.innerHTML = '<div class="notif-item">Нет уведомлений</div>'; return; }
+      const unread = notifs.filter(n => !n.read).length;
+      if (unread > 0) { badge.classList.remove('hidden'); badge.textContent = unread; }
+      else { badge.classList.add('hidden'); }
+      dropdown.innerHTML = notifs.slice().reverse().map(n => `<div class="notif-item ${n.read ? '' : 'unread'}">${n.text}<span class="notif-date">${n.date}</span></div>`).join('');
+    }
+
+    let notifTimer = null;
+    function toggleNotif() {
+      const dropdown = document.getElementById('notif-dropdown');
+      if (dropdown.classList.contains('open')) { closeNotif(); return; }
+      dropdown.classList.add('open');
+      const all = loadFromStorage('notifications') || [];
+      all.forEach(n => { if (!user.group || n.group === user.group) n.read = true; });
+      saveToStorage('notifications', all);
+      renderNotifs();
+      if (notifTimer) clearTimeout(notifTimer);
+      notifTimer = setTimeout(closeNotif, 5000);
+    }
+    function closeNotif() {
+      document.getElementById('notif-dropdown').classList.remove('open');
+      if (notifTimer) { clearTimeout(notifTimer); notifTimer = null; }
+    }
+    document.addEventListener('click', (e) => {
+      const dropdown = document.getElementById('notif-dropdown');
+      if (!dropdown) return;
+      if (!dropdown.contains(e.target) && !e.target.closest('.icon-btn')) closeNotif();
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeNotif(); });
+
+    function renderImportantBadge() {
+      const msgs = getImportant(user.fio);
+      const unread = msgs.filter(m => !m.read).length;
+      const badge = document.getElementById('important-badge');
+      if (unread > 0) { badge.classList.remove('hidden'); badge.textContent = unread; }
+      else { badge.classList.add('hidden'); }
+    }
+    function renderChatBadge() {
+      const partners = getChatPartners(user.fio);
+      let unread = 0;
+      const lastRead = loadFromStorage('lastRead_' + user.fio) || {};
+      partners.forEach(p => {
+        const msgs = getChatMessages(user.fio, p);
+        const last = msgs[msgs.length - 1];
+        if (last && last.from !== user.fio) {
+          const lastTime = lastRead[p] || '';
+          if (last.date > lastTime) unread++;
+        }
+      });
+      const badge = document.getElementById('chat-badge');
+      if (unread > 0) { badge.classList.remove('hidden'); badge.textContent = unread; }
+      else { badge.classList.add('hidden'); }
+    }
+
+    function doSearch(query) {
+      const box = document.getElementById('search-results');
+      const q = query.trim().toLowerCase();
+      if (!q) { box.classList.remove('open'); box.innerHTML = ''; return; }
+      const results = [];
+      Object.keys(DATA.profiles).forEach(fio => {
+        if (fio.toLowerCase().includes(q)) {
+          const p = DATA.profiles[fio];
+          results.push({
+            type: 'Человек', title: fio + (p.isStarosta ? ' ★' : ''),
+            sub: p.post + (p.group ? ' • ' + p.group : ''),
+            action: () => window.location.href = 'profile.html?fio=' + encodeURIComponent(fio)
+          });
+        }
+      });
+      Object.keys(DATA.groupsInfo).forEach(g => {
+        if (g.toLowerCase().includes(q)) {
+          results.push({ type: 'Группа', title: g, sub: 'Староста: ' + DATA.groupsInfo[g].starosta, action: () => showGroup(g) });
+        }
+      });
+      (loadFromStorage('news') || DATA.news).forEach(n => {
+        if (n.title.toLowerCase().includes(q) || (n.text || '').toLowerCase().includes(q)) {
+          results.push({ type: 'Новость', title: n.title, sub: n.date, action: () => window.location.href = 'news.html?id=' + n.id });
+        }
+      });
+      if (!results.length) box.innerHTML = '<div class="search-result">Ничего не найдено</div>';
+      else {
+        box.innerHTML = results.map((r, i) => `
+          <div class="search-result" onclick="searchClick(${i})">
+            <div class="type">${r.type}</div>
+            <div class="title">${r.title}</div>
+            <div class="sub">${r.sub}</div>
+          </div>`).join('');
+        window._searchResults = results;
+      }
+      box.classList.add('open');
+    }
+    function searchClick(i) {
+      const r = window._searchResults[i];
+      if (r && r.action) r.action();
+      document.getElementById('search-results').classList.remove('open');
+    }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-block')) document.getElementById('search-results').classList.remove('open');
+    });
+
+    function showGroup(group) {
+      const gv = document.getElementById('group-view');
+      gv.style.display = 'block';
+      document.getElementById('group-title').textContent = 'Группа ' + group;
+      const info = DATA.groupsInfo[group];
+      let html = `
+        <div class="hotline"><span>Староста</span><strong>${info.starosta}</strong></div>
+        <div class="hotline"><span>Куратор</span><strong>${info.kurator}</strong></div>
+        <h3 style="color:var(--primary-red); margin-top:16px; font-size:1rem;">Студенты группы</h3>`;
+      info.students.forEach(s => {
+        html += `<div class="member"><span class="name">${s}</span><span><a href="profile.html?fio=${encodeURIComponent(s)}">Профиль</a> &nbsp; <a href="messenger.html">Написать</a></span></div>`;
+      });
+      document.getElementById('group-content').innerHTML = html;
+      gv.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    let editingNewsId = null;
+    function openNewsEdit(id) {
+      editingNewsId = id;
+      const news = loadFromStorage('news') || DATA.news;
+      const n = id ? news.find(x => x.id === id) : null;
+      document.getElementById('news-modal-title').textContent = n ? 'Изменить новость' : 'Добавить новость';
+      document.getElementById('news-title').value = n ? n.title : '';
+      document.getElementById('news-text').value = n ? n.text : '';
+      document.getElementById('news-date').value = n ? n.date : new Date().toISOString().slice(0,10);
+      document.getElementById('news-tags').value = n ? (n.tags || []).join(', ') : '';
+      document.getElementById('news-photo').value = '';
+      document.getElementById('news-photo-preview').innerHTML = n && n.photo ? `<img src="${n.photo}" style="max-height:120px; border-radius:6px;">` : '';
+      document.getElementById('news-modal').classList.add('open');
+    }
+    function closeNewsModal() {
+      document.getElementById('news-modal').classList.remove('open');
+      editingNewsId = null;
+    }
+    async function saveNews() {
+      const title = document.getElementById('news-title').value.trim();
+      const text = document.getElementById('news-text').value.trim();
+      const date = document.getElementById('news-date').value;
+      const tags = document.getElementById('news-tags').value.split(',').map(x => x.trim()).filter(Boolean);
+      const photoFile = document.getElementById('news-photo').files[0] || null;
+      if (!title || !text) { showToast('Введите заголовок и текст.', 'error'); return; }
+      let photo = null;
+      if (photoFile) {
+        if (photoFile.size > 2 * 1024 * 1024) { showToast('Фото > 2 МБ.', 'error'); return; }
+        photo = await resizeImage(photoFile, 600);
+      }
+      let all = loadFromStorage('news') || DATA.news.slice();
+      if (editingNewsId) {
+        const idx = all.findIndex(x => x.id === editingNewsId);
+        if (idx >= 0) all[idx] = { ...all[idx], title, text, date, tags, photo: photo || all[idx].photo || null };
+        showToast('Новость обновлена.', 'success');
+      } else {
+        const newId = Math.max(0, ...all.map(x => x.id)) + 1;
+        all.push({ id: newId, title, text, date, tags, photo: photo || null });
+        showToast('Новость добавлена.', 'success');
+      }
+      saveToStorage('news', all);
+      closeNewsModal();
+      renderNews();
+    }
+
+    function openHotlineEdit(index) {
+      const hotlines = loadFromStorage('hotlines') || DATA.hotlines.slice();
+      const h = hotlines[index];
+      document.getElementById('simple-title').textContent = 'Изменить горячую линию';
+      document.getElementById('simple-fields').innerHTML = `
+        <label>Название</label><input type="text" id="simple-f1" value="${h.label}">
+        <label>Телефон</label><input type="text" id="simple-f2" value="${h.phone}">
+      `;
+      document.getElementById('simple-modal').dataset.mode = 'hotline';
+      document.getElementById('simple-modal').dataset.index = index;
+      document.getElementById('simple-modal').classList.add('open');
+    }
+    function openAdminEdit(index) {
+      const admins = loadFromStorage('administration') || DATA.administration.slice();
+      const a = admins[index];
+      document.getElementById('simple-title').textContent = 'Изменить администрацию';
+      document.getElementById('simple-fields').innerHTML = `
+        <label>ФИО</label><input type="text" id="simple-f1" value="${a.name}">
+        <label>Должность</label><input type="text" id="simple-f2" value="${a.post}">
+        <label>Телефон</label><input type="text" id="simple-f3" value="${a.phone}">
+        <label>Email</label><input type="text" id="simple-f4" value="${a.email || ''}">
+      `;
+      document.getElementById('simple-modal').dataset.mode = 'admin';
+      document.getElementById('simple-modal').dataset.index = index;
+      document.getElementById('simple-modal').classList.add('open');
+    }
+    function saveSimple() {
+      const modal = document.getElementById('simple-modal');
+      const mode = modal.dataset.mode;
+      const index = parseInt(modal.dataset.index);
+      if (mode === 'hotline') {
+        const label = document.getElementById('simple-f1').value.trim();
+        const phone = document.getElementById('simple-f2').value.trim();
+        if (!label || !phone) { showToast('Заполните поля.', 'error'); return; }
+        const hotlines = loadFromStorage('hotlines') || DATA.hotlines.slice();
+        hotlines[index] = { label, phone };
+        saveToStorage('hotlines', hotlines);
+        renderHotlines();
+        showToast('Горячая линия обновлена.', 'success');
+      } else if (mode === 'admin') {
+        const name = document.getElementById('simple-f1').value.trim();
+        const post = document.getElementById('simple-f2').value.trim();
+        const phone = document.getElementById('simple-f3').value.trim();
+        const email = document.getElementById('simple-f4').value.trim();
+        const admins = loadFromStorage('administration') || DATA.administration.slice();
+        admins[index] = { name, post, phone, email };
+        saveToStorage('administration', admins);
+        renderAdminList();
+        showToast('Администрация обновлена.', 'success');
+      }
+      modal.classList.remove('open');
+    }
+
+    function openSendImportant() {
+      const select = document.getElementById('imp-to');
+      select.innerHTML = '<option value="__all__">📢 Всем</option>';
+      Object.keys(DATA.profiles).forEach(fio => {
+        if (fio === user.fio) return;
+        const opt = document.createElement('option');
+        opt.value = fio; opt.textContent = fio;
+        select.appendChild(opt);
+      });
+      document.getElementById('imp-search').value = '';
+      document.getElementById('imp-text').value = '';
+      document.getElementById('imp-file').value = '';
+      document.getElementById('imp-file-name').textContent = '';
+      document.getElementById('important-modal').classList.add('open');
+    }
+    function filterImportantUsers(q) {
+      const search = q.trim().toLowerCase();
+      const select = document.getElementById('imp-to');
+      const current = select.value;
+      select.innerHTML = '<option value="__all__">📢 Всем</option>';
+      Object.keys(DATA.profiles).forEach(fio => {
+        if (fio === user.fio) return;
+        if (search && !fio.toLowerCase().includes(search)) return;
+        const opt = document.createElement('option');
+        opt.value = fio; opt.textContent = fio;
+        select.appendChild(opt);
+      });
+      if (current && [...select.options].some(o => o.value === current)) select.value = current;
+    }
+    document.addEventListener('change', (e) => {
+      if (e.target.id === 'imp-file') {
+        document.getElementById('imp-file-name').textContent = e.target.files[0] ? '📎 ' + e.target.files[0].name : '';
+      }
+    });
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+    function addImportantWithFile(to, from, text, file) {
+      const all = loadFromStorage('important') || [];
+      all.push({ to, from, text, file: file || null, date: new Date().toLocaleString('ru-RU'), read: false });
+      saveToStorage('important', all);
+    }
+    async function sendImportantAdmin() {
+      const to = document.getElementById('imp-to').value;
+      const text = document.getElementById('imp-text').value.trim();
+      const fileInput = document.getElementById('imp-file');
+      const file = fileInput.files[0] || null;
+      if (!text && !file) { showToast('Введите текст или прикрепите файл.', 'error'); return; }
+      let fileData = null;
+      if (file) {
+        if (file.size > 2 * 1024 * 1024) { showToast('Файл больше 2 МБ.', 'error'); return; }
+        fileData = { name: file.name, type: file.type, data: await readFileAsBase64(file) };
+      }
+      if (to === '__all__') {
+        Object.keys(DATA.profiles).forEach(fio => {
+          if (fio === user.fio) return;
+          addImportantWithFile(fio, user.fio, text || '📎 Файл', fileData);
+        });
+        showToast('Отправлено всем.', 'success');
+      } else {
+        addImportantWithFile(to, user.fio, text || '📎 Файл', fileData);
+        showToast('Отправлено: ' + to, 'success');
+      }
+      fileInput.value = '';
+      document.getElementById('imp-file-name').textContent = '';
+      document.getElementById('imp-text').value = '';
+      document.getElementById('important-modal').classList.remove('open');
+    }
+
+    let currentGroupName = null;
+    function openGroupsModal() {
+      document.getElementById('groups-search').value = '';
+      renderGroupsList('');
+      showGroupScreen('list');
+      document.getElementById('groups-modal').classList.add('open');
+    }
+    function showGroupScreen(name) {
+      document.querySelectorAll('#groups-modal .screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('groups-screen-' + name).classList.add('active');
+    }
+    function getGroups() {
+      let stored = loadFromStorage('groups');
+      if (!stored) { stored = Object.keys(DATA.groupsInfo); saveToStorage('groups', stored); }
+      return stored;
+    }
+    function renderGroupsList(searchQuery = '') {
+      const list = document.getElementById('groups-list');
+      const groups = getGroups();
+      const q = searchQuery.trim().toLowerCase();
+      list.innerHTML = '';
+      const filtered = groups.filter(g => !q || g.toLowerCase().includes(q));
+      if (!filtered.length) { list.innerHTML = '<p style="padding:10px; color:#888;">Групп не найдено.</p>'; return; }
+      filtered.forEach(g => {
+        const row = document.createElement('div');
+        row.className = 'list-row';
+        row.innerHTML = `
+          <div><div class="name">${g}</div><div class="sub">${(DATA.groupsInfo[g]?.students || []).length} студентов</div></div>
+          <button class="del-btn" title="Удалить группу">✕</button>
+        `;
+        row.querySelector('.del-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!confirm('Удалить группу «' + g + '»?')) return;
+          const groups2 = getGroups().filter(x => x !== g);
+          saveToStorage('groups', groups2);
+          renderGroupsList(searchQuery);
+          showToast('Группа удалена.', 'success');
+        });
+        row.addEventListener('click', () => openGroupDetail(g));
+        list.appendChild(row);
+      });
+    }
+    function addGroup() {
+      const name = document.getElementById('new-group-name').value.trim();
+      if (!name) { showToast('Введите название.', 'error'); return; }
+      const groups = getGroups();
+      if (groups.includes(name)) { showToast('Такая группа уже есть.', 'error'); return; }
+      groups.push(name);
+      saveToStorage('groups', groups);
+      if (!DATA.groupsInfo[name]) DATA.groupsInfo[name] = { starosta: '', kurator: '', students: [] };
+      document.getElementById('new-group-name').value = '';
+      renderGroupsList();
+      showToast('Группа добавлена.', 'success');
+    }
+    function openGroupDetail(group) {
+      currentGroupName = group;
+      showGroupScreen('detail');
+      document.getElementById('group-detail-title').textContent = 'Группа ' + group;
+      if (!DATA.groupsInfo[group]) DATA.groupsInfo[group] = { starosta: '', kurator: '', students: [] };
+      document.getElementById('group-detail-starosta').textContent = DATA.groupsInfo[group].starosta || '—';
+      document.getElementById('group-detail-kurator').textContent = DATA.groupsInfo[group].kurator || '—';
+      document.getElementById('students-search').value = '';
+      renderStudentsList();
+    }
+    function renderStudentsList(searchQuery = '') {
+      const list = document.getElementById('students-list');
+      const q = searchQuery.trim().toLowerCase();
+      const group = currentGroupName;
+      const info = DATA.groupsInfo[group] || { students: [] };
+      list.innerHTML = '';
+      const filtered = info.students.filter(s => !q || s.toLowerCase().includes(q));
+      if (!filtered.length) { list.innerHTML = '<p style="padding:10px; color:#888;">Студентов не найдено.</p>'; return; }
+      filtered.forEach(s => {
+        const row = document.createElement('div');
+        row.className = 'person-row';
+        row.innerHTML = `<span class="name">${s}${s === info.starosta ? ' <span class="starosta-badge">Староста</span>' : ''}</span><button class="del-btn">✕</button>`;
+        row.querySelector('.del-btn').addEventListener('click', () => {
+          if (!confirm('Удалить «' + s + '» из группы?')) return;
+          DATA.groupsInfo[group].students = DATA.groupsInfo[group].students.filter(x => x !== s);
+          if (DATA.groupsInfo[group].starosta === s) DATA.groupsInfo[group].starosta = '';
+          saveToStorage('groupsInfo_' + group, DATA.groupsInfo[group]);
+          openGroupDetail(group);
+          showToast('Студент удалён.', 'success');
+        });
+        list.appendChild(row);
+      });
+    }
+    function addStudentToGroup() {
+      const name = document.getElementById('new-student-name').value.trim();
+      const group = currentGroupName;
+      if (!name) { showToast('Введите ФИО.', 'error'); return; }
+      if (!DATA.groupsInfo[group]) DATA.groupsInfo[group] = { starosta: '', kurator: '', students: [] };
+      if (DATA.groupsInfo[group].students.includes(name)) { showToast('Такой студент уже есть.', 'error'); return; }
+      DATA.groupsInfo[group].students.push(name);
+      saveToStorage('groupsInfo_' + group, DATA.groupsInfo[group]);
+      document.getElementById('new-student-name').value = '';
+      renderStudentsList();
+      showToast('Студент добавлен.', 'success');
+    }
+    function toggleStarosta() {
+      const group = currentGroupName;
+      const info = DATA.groupsInfo[group];
+      if (!info) return;
+      if (!info.students.length) { showToast('В группе нет студентов.', 'error'); return; }
+      if (info.starosta) {
+        if (!confirm('Снять старосту «' + info.starosta + '»?')) return;
+        info.starosta = '';
+      } else {
+        const name = prompt('Введите ФИО старосты (из списка студентов):');
+        if (!name) return;
+        if (!info.students.includes(name)) { showToast('Такого студента нет в группе.', 'error'); return; }
+        info.starosta = name;
+      }
+      saveToStorage('groupsInfo_' + group, info);
+      openGroupDetail(group);
+      showToast('Староста обновлён.', 'success');
+    }
+    function toggleKurator() {
+      const group = currentGroupName;
+      const info = DATA.groupsInfo[group];
+      if (!info) return;
+      if (info.kurator) {
+        if (!confirm('Снять куратора «' + info.kurator + '»?')) return;
+        info.kurator = '';
+      } else {
+        const name = prompt('Введите ФИО куратора:');
+        if (!name) return;
+        info.kurator = name;
+      }
+      saveToStorage('groupsInfo_' + group, info);
+      openGroupDetail(group);
+      showToast('Куратор обновлён.', 'success');
+    }
+
+    let currentTeacherFio = null;
+    function openTeachersModal() {
+      document.getElementById('teachers-search').value = '';
+      renderTeachersList('');
+      showTeacherScreen('list');
+      document.getElementById('teachers-modal').classList.add('open');
+    }
+    function showTeacherScreen(name) {
+      document.querySelectorAll('#teachers-modal .screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('teachers-screen-' + name).classList.add('active');
+    }
+    function getTeachers() {
+      return Object.keys(DATA.profiles).filter(fio => DATA.profiles[fio].role === 'teacher');
+    }
+    function renderTeachersList(searchQuery = '') {
+      const list = document.getElementById('teachers-list');
+      const teachers = getTeachers();
+      const q = searchQuery.trim().toLowerCase();
+      list.innerHTML = '';
+      const filtered = teachers.filter(t => !q || t.toLowerCase().includes(q));
+      if (!filtered.length) { list.innerHTML = '<p style="padding:10px; color:#888;">Преподавателей не найдено.</p>'; return; }
+      filtered.forEach(t => {
+        const subjects = DATA.teacherSubjects[t] || {};
+        const total = Object.values(subjects).reduce((s, arr) => s + arr.length, 0);
+        const row = document.createElement('div');
+        row.className = 'list-row';
+        row.innerHTML = `<div><div class="name">${t}</div><div class="sub">${total} предметов</div></div>`;
+        row.addEventListener('click', () => openTeacherDetail(t));
+        list.appendChild(row);
+      });
+    }
+    function openTeacherDetail(fio) {
+      currentTeacherFio = fio;
+      showTeacherScreen('detail');
+      document.getElementById('teacher-detail-title').textContent = fio;
+      const list = document.getElementById('teacher-subjects-list');
+      const subjects = DATA.teacherSubjects[fio] || {};
+      list.innerHTML = '';
+      Object.keys(subjects).forEach(group => {
+        subjects[group].forEach(subj => {
+          const row = document.createElement('div');
+          row.className = 'person-row';
+          row.innerHTML = `<span class="name">${subj} <span style="font-size:0.8rem; color:#888;">(${group})</span></span><button class="del-btn">✕</button>`;
+          row.querySelector('.del-btn').addEventListener('click', () => {
+            if (!confirm('Удалить предмет «' + subj + '» у ' + fio + '?')) return;
+            DATA.teacherSubjects[fio][group] = DATA.teacherSubjects[fio][group].filter(x => x !== subj);
+            if (!DATA.teacherSubjects[fio][group].length) delete DATA.teacherSubjects[fio][group];
+            saveToStorage('teacherSubjects_' + fio, DATA.teacherSubjects[fio]);
+            openTeacherDetail(fio);
+            showToast('Предмет удалён.', 'success');
+          });
+          list.appendChild(row);
+        });
+      });
+      if (!list.children.length) list.innerHTML = '<p style="padding:10px; color:#888;">У преподавателя нет предметов.</p>';
+      const select = document.getElementById('teacher-new-group');
+      select.innerHTML = '';
+      getGroups().forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g; opt.textContent = g;
+        select.appendChild(opt);
+      });
+      document.getElementById('teacher-new-subject').value = '';
+    }
+    function addTeacherSubject() {
+      const fio = currentTeacherFio;
+      const group = document.getElementById('teacher-new-group').value;
+      const subject = document.getElementById('teacher-new-subject').value.trim();
+      if (!subject) { showToast('Введите название предмета.', 'error'); return; }
+      if (!DATA.teacherSubjects[fio]) DATA.teacherSubjects[fio] = {};
+      if (!DATA.teacherSubjects[fio][group]) DATA.teacherSubjects[fio][group] = [];
+      if (DATA.teacherSubjects[fio][group].includes(subject)) { showToast('Уже есть.', 'error'); return; }
+      DATA.teacherSubjects[fio][group].push(subject);
+      saveToStorage('teacherSubjects_' + fio, DATA.teacherSubjects[fio]);
+      openTeacherDetail(fio);
+      showToast('Предмет добавлен.', 'success');
+    }
+
+    renderNotifs();
+    renderImportantBadge();
+    renderChatBadge();
+  </script>
+</body>
+</html>

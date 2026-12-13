@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Сообщения — Портал ГГУ</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .tabs { display: flex; margin-bottom: 16px; border-bottom: 2px solid var(--border); }
+    .tab { flex: 1; padding: 12px; text-align: center; cursor: pointer; font-weight: 600; color: #888; border-bottom: 3px solid transparent; background: none; border: none; font-size: 0.95rem; }
+    .tab.active { color: var(--primary-red); border-bottom-color: var(--primary-red); }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .chat-layout { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 768px) { .chat-layout { grid-template-columns: 320px 1fr; } }
+
+    .chat-sidebar { display: flex; flex-direction: column; gap: 12px; }
+    .search-block { position: relative; display: flex; gap: 6px; }
+    .search-block input { margin: 0; flex: 1; padding-right: 30px; }
+    .search-icon { position: absolute; right: 75px; top: 50%; transform: translateY(-50%); font-size: 1rem; color: #888; pointer-events: none; }
+    .search-btn { background: var(--primary-red); color: white; border: none; padding: 0 12px; border-radius: 6px; cursor: pointer; font-size: 0.9rem; }
+
+    .chat-list { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; flex: 1; background: #ffffff; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .chat-item { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); cursor: pointer; background: #ffffff; transition: background 0.15s; }
+    .chat-item:last-child { border-bottom: none; }
+    .chat-item:hover { background: #f3f3f3; }
+    .chat-item.active { background: #fff0f2; border-left: 4px solid var(--primary-red); }
+    .chat-item .chat-info { flex: 1; min-width: 0; }
+    .chat-item .name { font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; justify-content: space-between; }
+    .chat-item .last { font-size: 0.8rem; color: #888; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }
+    .starosta-badge { display: inline-block; background: var(--primary-red); color: white; font-size: 0.6rem; padding: 1px 5px; border-radius: 8px; }
+    .avatar-mini { width: 36px; height: 36px; border-radius: 50%; background: var(--primary-red); color: white; font-weight: 700; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
+    .avatar-mini img { width: 100%; height: 100%; object-fit: cover; }
+
+    .add-contact-btn { background: #f0f0f0; color: var(--text-dark); border: 1px dashed var(--border); padding: 10px; border-radius: 8px; cursor: pointer; text-align: center; font-weight: 600; font-size: 0.9rem; transition: 0.2s; }
+    .add-contact-btn:hover { background: #e0e0e0; }
+
+    .chat-window { border: 1px solid var(--border); border-radius: 8px; display: flex; flex-direction: column; min-height: 500px; background: white; }
+    .chat-header { padding: 10px 12px; background: var(--primary-red); color: white; display: flex; justify-content: space-between; align-items: center; border-radius: 8px 8px 0 0; }
+    .chat-header .name { font-weight: 600; }
+    .chat-header a { color: white; text-decoration: underline; font-size: 0.85rem; }
+    .chat-header .clear-btn { background: none; border: none; color: white; cursor: pointer; font-size: 0.8rem; text-decoration: underline; }
+
+    .chat-messages { flex: 1; padding: 12px; overflow-y: auto; background: #fafafa; max-height: 400px; }
+    .msg { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 10px; max-width: 80%; }
+    .msg.mine { margin-left: auto; flex-direction: row-reverse; }
+    .msg .msg-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--primary-red); color: white; font-weight: 700; font-size: 0.7rem; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
+    .msg .msg-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .msg .msg-body { flex: 1; min-width: 0; }
+    .msg.mine .msg-body { display: flex; flex-direction: column; align-items: flex-end; }
+    .msg .bubble { padding: 8px 12px; border-radius: 12px; background: white; border: 1px solid var(--border); font-size: 0.9rem; word-wrap: break-word; }
+    .msg.mine .bubble { background: #fff0f2; border-color: #f5c6cb; }
+    .msg .meta { font-size: 0.7rem; color: #888; margin-top: 2px; }
+    .msg .file { font-size: 0.8rem; color: var(--primary-red); margin-top: 4px; }
+
+    .chat-input-area { border-top: 1px solid var(--border); padding: 10px; background: white; border-radius: 0 0 8px 8px; }
+    .chat-input { display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-start; }
+    .chat-input textarea { flex: 1; min-height: 40px; margin: 0; resize: none; }
+    .chat-input .btn { flex: none; padding: 8px 12px; }
+    .chat-input .file-label { cursor: pointer; font-size: 1.2rem; padding: 6px; }
+
+    .emoji-toggle-btn { background: none; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; padding: 6px 10px; font-size: 1.3rem; line-height: 1; transition: 0.2s; }
+    .emoji-toggle-btn:hover { background: var(--gray); }
+    .emoji-panel { display: none; margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; background: #ffffff; box-shadow: 0 4px 14px rgba(0,0,0,0.12); max-height: 260px; overflow-y: auto; padding: 8px; }
+    .emoji-panel.open { display: block; }
+    .emoji-category-title { font-size: 0.75rem; font-weight: 700; color: var(--primary-red); text-transform: uppercase; margin: 8px 4px 4px; }
+    .emoji-category-title:first-child { margin-top: 0; }
+    .emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
+    .emoji-item { background: none; border: none; border-radius: 6px; cursor: pointer; font-size: 1.35rem; padding: 4px; line-height: 1; transition: background 0.15s, transform 0.1s; }
+    .emoji-item:hover { background: var(--gray); transform: scale(1.15); }
+
+    .file-name { font-size: 0.75rem; color: #666; width: 100%; margin-top: 4px; }
+    .empty { text-align: center; color: #888; padding: 20px; font-size: 0.9rem; }
+    .lang-select { background: rgba(255,255,255,0.2); color: white; border: 1px solid white; border-radius: 4px; padding: 4px 8px; font-size: 0.9rem; cursor: pointer; outline: none; }
+    .lang-select option { color: black; }
+
+    .toast-container { position: fixed; top: 70px; right: 16px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast { display: flex; align-items: flex-start; gap: 8px; background: #ffffff; color: var(--text-dark); border-left: 4px solid var(--primary-red); border-radius: 6px; padding: 12px 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.18); font-size: 0.9rem; max-width: 320px; opacity: 0; transform: translateX(40px); transition: opacity 0.3s, transform 0.3s; pointer-events: auto; }
+    .toast.show { opacity: 1; transform: translateX(0); }
+    .toast.hide { opacity: 0; transform: translateX(40px); }
+    .toast.success { border-left-color: #2e7d32; }
+    .toast.error { border-left-color: #c62828; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 data-i18n="messenger_title">Сообщения</h1>
+    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+      <select class="lang-select" id="lang-switcher" onchange="changeLang(this.value)">
+        <option value="ru">🇷🇺 Русский</option>
+        <option value="be">🇧🇾 Беларуская</option>
+        <option value="en">🇬🇧 English</option>
+        <option value="fr">🇫🇷 Français</option>
+        <option value="tk">🇹🇲 Türkmen</option>
+      </select>
+      <a href="index.html" class="header-back-btn" data-i18n="btn_back">← Назад</a>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="tabs">
+      <button class="tab active" id="tab-chats-btn" onclick="switchTab('chats')" data-i18n="chats_tab">💬 Чаты</button>
+      <button class="tab" id="tab-important-btn" onclick="switchTab('important')" data-i18n="important_tab">❗ Важные</button>
+    </div>
+
+    <div class="tab-content active" id="tab-chats">
+      <div class="chat-layout">
+        <div class="chat-sidebar">
+          <div class="search-block">
+            <input type="text" id="contact-search" data-i18n="search_contacts" placeholder="Поиск контактов..." oninput="renderChatList(this.value)">
+            <span class="search-icon">🔍</span>
+            <button class="search-btn" data-i18n="btn_find" onclick="renderChatList(document.getElementById('contact-search').value)">Найти</button>
+          </div>
+          <div class="chat-list" id="chat-list"></div>
+          <div class="add-contact-btn" data-i18n="add_contact" onclick="onAddContact()">➕ Добавить контакт</div>
+        </div>
+
+        <div class="chat-window" id="chat-window" style="display:none;">
+          <div class="chat-header">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div class="avatar-mini" id="chat-header-avatar" style="width:32px; height:32px;"></div>
+              <span class="name" id="chat-header-name"></span>
+            </div>
+            <div>
+              <a href="#" id="chat-profile-link" data-i18n="profile_link">Профиль</a>
+              <button class="clear-btn" data-i18n="clear" onclick="clearCurrentChat()">Очистить</button>
+            </div>
+          </div>
+          <div class="chat-messages" id="chat-messages"></div>
+          <div class="chat-input-area">
+            <div class="chat-input">
+              <textarea id="chat-text" data-i18n="type_message" placeholder="Сообщение..."></textarea>
+              <button class="emoji-toggle-btn" id="emoji-toggle" title="Смайлики" onclick="toggleEmojiPanel()">😊</button>
+              <label class="file-label" data-i18n-title="file_icon_title" title="Прикрепить файл">📎<input type="file" id="chat-file" style="display:none;" onchange="showFileName()"></label>
+              <button class="btn" data-i18n="send" onclick="sendChatMessage()">Отправить</button>
+            </div>
+            <div class="file-name" id="chat-file-name"></div>
+            <div class="emoji-panel" id="emoji-panel"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-important">
+      <div id="important-list"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="i18n.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const user = getCurrentUser();
+    if (!user) window.location.href = 'login.html';
+
+    let currentPartner = null;
+    const currentLang = localStorage.getItem('site_lang') || 'ru';
+    document.getElementById('lang-switcher').value = currentLang;
+
+    function changeLang(lang) {
+      localStorage.setItem('site_lang', lang);
+      applyLanguage();
+      renderChatList(document.getElementById('contact-search').value);
+      if (currentPartner) renderMessages();
+      renderImportant();
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.getElementById('tab-' + name + '-btn').classList.add('active');
+      document.getElementById('tab-' + name).classList.add('active');
+      if (name === 'important') renderImportant();
+    }
+
+    function avatarMiniHtml(fio) {
+      const av = getAvatar(fio);
+      if (av) return `<img src="${av}" alt="">`;
+      return fio.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    }
+
+    function renderChatList(searchQuery = '') {
+      const partners = getChatPartners(user.fio);
+      const list = document.getElementById('chat-list');
+      const q = searchQuery.trim().toLowerCase();
+
+      let allPeople = Object.keys(DATA.profiles).filter(f => f !== user.fio);
+      if (user.role === 'student') {
+        allPeople = allPeople.filter(f => {
+          const p = DATA.profiles[f];
+          return p.group === user.group || p.role === 'teacher' || p.role === 'admin';
+        });
+      }
+      if (q) allPeople = allPeople.filter(f => f.toLowerCase().includes(q));
+
+      list.innerHTML = '';
+
+      const existingChats = allPeople.filter(f => partners.includes(f));
+      existingChats.forEach(fio => {
+        const p = DATA.profiles[fio];
+        const msgs = getChatMessages(user.fio, fio);
+        const last = msgs[msgs.length - 1];
+        const div = document.createElement('div');
+        div.className = 'chat-item' + (currentPartner === fio ? ' active' : '');
+        div.innerHTML = `
+          <div class="avatar-mini">${avatarMiniHtml(fio)}</div>
+          <div class="chat-info">
+            <div class="name">${fio} ${p.isStarosta ? '<span class="starosta-badge">' + t('starosta_badge') + '</span>' : ''}</div>
+            <div class="last">${last ? (last.text || '📎 ' + t('file_attached')) : t('no_messages')}</div>
+          </div>`;
+        div.onclick = () => openChat(fio);
+        list.appendChild(div);
+      });
+
+      const newContacts = allPeople.filter(f => !partners.includes(f));
+      if (newContacts.length > 0 && existingChats.length > 0) {
+        const divider = document.createElement('div');
+        divider.style.cssText = 'font-size:0.75rem; color:#888; padding:8px 12px; background:#fafafa; border-bottom:1px solid var(--border);';
+        divider.textContent = t('other_contacts');
+        list.appendChild(divider);
+      }
+
+      newContacts.forEach(fio => {
+        const p = DATA.profiles[fio];
+        const div = document.createElement('div');
+        div.className = 'chat-item';
+        div.innerHTML = `
+          <div class="avatar-mini">${avatarMiniHtml(fio)}</div>
+          <div class="chat-info">
+            <div class="name">${fio} ${p.isStarosta ? '<span class="starosta-badge">' + t('starosta_badge') + '</span>' : ''}</div>
+            <div class="last">${t('start_chat')}</div>
+          </div>`;
+        div.onclick = () => openChat(fio);
+        list.appendChild(div);
+      });
+
+      if (list.innerHTML === '') {
+        list.innerHTML = '<div class="empty">' + t('no_contacts_found') + '</div>';
+      }
+    }
+
+    function openChat(fio) {
+      currentPartner = fio;
+      document.getElementById('chat-window').style.display = 'flex';
+      document.getElementById('chat-header-name').textContent = fio;
+      document.getElementById('chat-header-avatar').innerHTML = avatarMiniHtml(fio);
+      document.getElementById('chat-profile-link').href = 'profile.html?fio=' + encodeURIComponent(fio);
+      renderMessages();
+      renderChatList(document.getElementById('contact-search').value);
+    }
+
+    function renderMessages() {
+      if (!currentPartner) return;
+      const msgs = getChatMessages(user.fio, currentPartner);
+      const box = document.getElementById('chat-messages');
+      if (!msgs.length) {
+        box.innerHTML = '<div class="empty">' + t('no_chat_messages') + '</div>';
+        return;
+      }
+      box.innerHTML = msgs.map(m => {
+        const mine = m.from === user.fio;
+        return `<div class="msg ${mine ? 'mine' : ''}">
+          <div class="msg-avatar">${avatarMiniHtml(m.from)}</div>
+          <div class="msg-body">
+            <div class="bubble">${m.text || ''}${m.file ? `<div class="file">📎 ${m.file}</div>` : ''}</div>
+            <div class="meta">${m.date}</div>
+          </div>
+        </div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function showFileName() {
+      const f = document.getElementById('chat-file');
+      document.getElementById('chat-file-name').textContent = f.files[0] ? '📎 ' + f.files[0].name : '';
+    }
+
+    function addSticker(emoji) {
+      const textarea = document.getElementById('chat-text');
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      textarea.value = textarea.value.slice(0, start) + emoji + textarea.value.slice(end);
+      textarea.selectionStart = textarea.selectionEnd = start + emoji.length;
+      textarea.focus();
+    }
+
+    function sendChatMessage() {
+      if (!currentPartner) return;
+      const text = document.getElementById('chat-text').value.trim();
+      const fileInput = document.getElementById('chat-file');
+      const fileName = fileInput.files[0] ? fileInput.files[0].name : '';
+      if (!text && !fileName) return;
+      addChatMessage(user.fio, currentPartner, text, fileName);
+      document.getElementById('chat-text').value = '';
+      fileInput.value = '';
+      document.getElementById('chat-file-name').textContent = '';
+      renderMessages();
+      renderChatList(document.getElementById('contact-search').value);
+    }
+
+    function clearCurrentChat() {
+      if (!currentPartner) return;
+      if (!confirm(t('confirm_clear') + ' ' + currentPartner + '?')) return;
+      clearChat(user.fio, currentPartner);
+      renderMessages();
+      renderChatList(document.getElementById('contact-search').value);
+    }
+
+    function onAddContact() {
+      showToast(t('add_contact_alert'), 'info');
+    }
+
+    function renderImportant() {
+      const list = document.getElementById('important-list');
+      const msgs = getImportant(user.fio).slice().reverse();
+      if (!msgs.length) {
+        list.innerHTML = '<div class="empty">' + t('no_important') + '</div>';
+        return;
+      }
+      list.innerHTML = msgs.map(m => `
+        <div style="padding:12px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; ${m.read ? '' : 'background:#fff5f6; border-color:var(--primary-red);'}">
+          <div style="font-weight:600; color:var(--primary-red); font-size:0.9rem;">${t('from_label')} ${m.from}</div>
+          <div style="font-size:0.75rem; color:#888;">${m.date}</div>
+          <div style="font-size:0.9rem; margin-top:4px;">${m.text}</div>
+        </div>`).join('');
+      const all = loadFromStorage('important') || [];
+      all.forEach(m => { if (m.to === user.fio) m.read = true; });
+      saveToStorage('important', all);
+    }
+
+    const EMOJI_CATEGORIES = {
+      "Смайлы": ["😀","😃","😄","😁","😆","😅","😂","🤣","😊","😇","🙂","🙃","😉","😌","😍","🥰","😘","😗","😙","😚","😋","😛","😝","😜","🤪","🤨","🧐","🤓","😎","🥳","😏","😒","😞","😔","😟","😕","🙁","😣","😖","😫","😩","🥺","😢","😭","😤","😠","😡","🤬","🤯","😳","🥵","🥶","😱","😨","😰","😥","😓","🤗","🤔","🤭","🤫","🤥","😶","😐","😑","😬","🙄","😯","😴","🤤","😪","😵","🤐","🥴","🤢","🤮","🤧","😷","🤒","🤕"],
+      "Жесты": ["👍","👎","👌","✌️","🤞","🤟","🤘","🤙","👈","👉","👆","👇","☝️","✋","🤚","🖐","🖖","👋","🤝","🙏","💪","🦾"],
+      "Сердца": ["❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","❣️","💕","💞","💓","💗","💖","💘","💝","💟"],
+      "Учёба": ["📚","📖","📝","✏️","🖊","🖋","📓","📔","📒","📕","📗","📘","📙","🎓","🏫","🧑‍🎓","👩‍🎓","👨‍🎓","💡","🔬","🔭","🧪","🧮","📐","📏","🖥","💻","⌨️","🖱","📊","📈","📉","🗂","📅","📆"],
+      "Еда": ["🍎","🍐","🍊","🍋","🍌","🍉","🍇","🍓","🫐","🍒","🍑","🥭","🍍","🥥","🥝","🍅","🥑","🥦","🥕","🌽","🍞","🥐","🧀","🍕","🍔","🍟","🌭","🍿","🍩","🍪","🎂","🍰","🧁","🍫","🍬","🍭","☕","🍵","🥤"],
+      "Символы": ["✅","❌","⭐","🌟","✨","⚡","🔥","💯","🎉","🎊","🎁","🎈","🏆","🥇","🥈","🥉","⚽","🏀","🎾","🏐","🎮","🎯","🎲","🎵","🎶","🔔","🔕","📢","📣","💬","💭","🕐","⏰","⌛","⏳"]
+    };
+
+    function buildEmojiPanel() {
+      const panel = document.getElementById('emoji-panel');
+      let html = '';
+      Object.keys(EMOJI_CATEGORIES).forEach(cat => {
+        html += `<div class="emoji-category-title">${cat}</div><div class="emoji-grid">`;
+        EMOJI_CATEGORIES[cat].forEach(e => {
+          html += `<button class="emoji-item" onclick="addSticker('${e}')">${e}</button>`;
+        });
+        html += '</div>';
+      });
+      panel.innerHTML = html;
+    }
+
+    function toggleEmojiPanel() {
+      document.getElementById('emoji-panel').classList.toggle('open');
+    }
+
+    document.addEventListener('click', (e) => {
+      const panel = document.getElementById('emoji-panel');
+      const toggle = document.getElementById('emoji-toggle');
+      if (!panel || !toggle) return;
+      if (!panel.contains(e.target) && !toggle.contains(e.target)) {
+        panel.classList.remove('open');
+      }
+    });
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const icons = { info: 'ℹ️', success: '✅', error: '❌' };
+      const toast = document.createElement('div');
+      toast.className = 'toast ' + type;
+      toast.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${message}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.add('show'));
+      setTimeout(() => {
+        toast.classList.remove('show');
+        toast.classList.add('hide');
+        setTimeout(() => toast.remove(), 400);
+      }, 3000);
+    }
+
+    applyLanguage();
+    renderChatList();
+    buildEmojiPanel();
+    if (window.location.hash === '#important') switchTab('important');
+  </script>
+</body>
+</html>

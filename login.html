@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вход — Портал ГГУ</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .tabs { display: flex; margin-bottom: 16px; border-bottom: 2px solid var(--border); }
+    .tab { flex: 1; padding: 12px; text-align: center; cursor: pointer; font-weight: 600; color: #888; border-bottom: 3px solid transparent; background: none; border: none; font-size: 1rem; }
+    .tab.active { color: var(--primary-red); border-bottom-color: var(--primary-red); }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; margin: 8px 0 16px; }
+    .checkbox-row input { width: auto; margin: 0; }
+    .checkbox-row label { font-weight: normal; margin: 0; }
+    .hint { font-size: 0.8rem; color: #888; margin-top: -8px; margin-bottom: 12px; }
+
+    .toast-container { position: fixed; top: 70px; right: 16px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast { display: flex; align-items: flex-start; gap: 8px; background: #ffffff; color: var(--text-dark); border-left: 4px solid var(--primary-red); border-radius: 6px; padding: 12px 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.18); font-size: 0.9rem; max-width: 320px; opacity: 0; transform: translateX(40px); transition: opacity 0.3s, transform 0.3s; pointer-events: auto; }
+    .toast.show { opacity: 1; transform: translateX(0); }
+    .toast.hide { opacity: 0; transform: translateX(40px); }
+    .toast.success { border-left-color: #2e7d32; }
+    .toast.error { border-left-color: #c62828; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 data-i18n="portal">Портал ГГУ им. Ф. Скорины</h1>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <select class="lang-select" id="lang-switcher" onchange="changeLang(this.value)"
+              style="background:rgba(255,255,255,0.2);color:white;border:1px solid white;border-radius:4px;padding:4px 8px;font-size:0.9rem;cursor:pointer;">
+        <option value="ru">🇷🇺 Русский</option>
+        <option value="be">🇧🇾 Беларуская</option>
+        <option value="en">🇬🇧 English</option>
+        <option value="fr">🇫🇷 Français</option>
+        <option value="tk">🇹🇲 Türkmen</option>
+      </select>
+      <a href="index.html" class="header-back-btn" data-i18n="to_main">← На главную</a>
+    </div>
+  </header>
+
+  <div class="container" style="max-width: 480px;">
+    <div class="card">
+      <div class="tabs">
+        <button class="tab active" id="tab-login-btn" onclick="switchTab('login')" data-i18n="login_tab">Вход</button>
+        <button class="tab" id="tab-register-btn" onclick="switchTab('register')" data-i18n="register_tab">Регистрация</button>
+      </div>
+
+      <div class="tab-content active" id="tab-login">
+        <h2 data-i18n="login_tab">Вход</h2>
+        <label data-i18n="fio">ФИО</label>
+        <input type="text" id="login-fio" placeholder="Иванов Иван Иванович">
+        <label data-i18n="password">Пароль</label>
+        <input type="password" id="login-password" placeholder="Введите пароль">
+        <div class="checkbox-row">
+          <input type="checkbox" id="remember">
+          <label for="remember" data-i18n="remember_me">Запомнить меня</label>
+        </div>
+        <button class="btn" onclick="doLogin()" data-i18n="login_btn">Войти</button>
+        <p id="login-error" style="color:red; margin-top:10px;"></p>
+      </div>
+
+      <div class="tab-content" id="tab-register">
+        <h2 data-i18n="register_tab">Регистрация</h2>
+        <label data-i18n="fio">ФИО</label>
+        <input type="text" id="reg-fio" placeholder="Иванов Иван Иванович">
+
+        <label data-i18n="role">Роль</label>
+        <select id="reg-role" onchange="toggleGroupSelect()">
+          <option value="student">Студент</option>
+          <option value="teacher">Преподаватель</option>
+          <option value="admin">Администратор</option>
+        </select>
+
+        <div id="group-block">
+          <label data-i18n="group">Группа</label>
+          <select id="reg-group">
+            <option value="ПМ-41">ПМ-41</option>
+            <option value="ИТП-21">ИТП-21</option>
+          </select>
+        </div>
+
+        <label data-i18n="code_word">Кодовое слово (выдаёт деканат)</label>
+        <input type="text" id="reg-code" placeholder="Например, GGU-STUD-2026">
+        <p class="hint" data-i18n="code_hint">Кодовое слово подтверждает, что вы участник ГГУ.</p>
+
+        <label data-i18n="password">Пароль</label>
+        <input type="password" id="reg-password" placeholder="Придумайте пароль">
+        <label data-i18n="password_repeat">Повторите пароль</label>
+        <input type="password" id="reg-password2" placeholder="Повторите пароль">
+
+        <button class="btn" onclick="doRegister()" data-i18n="register_btn">Зарегистрироваться</button>
+        <p id="reg-error" style="color:red; margin-top:10px;"></p>
+        <p id="reg-success" style="color:green; margin-top:10px;"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="i18n.js"></script>
+  <script src="data.js"></script>
+  <script>
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const icons = { info: 'ℹ️', success: '✅', error: '❌' };
+      const toast = document.createElement('div');
+      toast.className = 'toast ' + type;
+      toast.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${message}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.add('show'));
+      setTimeout(() => {
+        toast.classList.remove('show');
+        toast.classList.add('hide');
+        setTimeout(() => toast.remove(), 400);
+      }, 3000);
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.getElementById('tab-' + name + '-btn').classList.add('active');
+      document.getElementById('tab-' + name).classList.add('active');
+    }
+
+    function toggleGroupSelect() {
+      const role = document.getElementById('reg-role').value;
+      document.getElementById('group-block').style.display = (role === 'student') ? 'block' : 'none';
+    }
+
+    const currentLang = localStorage.getItem('site_lang') || 'ru';
+    document.getElementById('lang-switcher').value = currentLang;
+    function changeLang(lang) {
+      localStorage.setItem('site_lang', lang);
+      applyLanguage();
+    }
+
+    async function doRegister() {
+      const fio = document.getElementById('reg-fio').value.trim();
+      const role = document.getElementById('reg-role').value;
+      const group = document.getElementById('reg-group').value;
+      const code = document.getElementById('reg-code').value.trim();
+      const pass = document.getElementById('reg-password').value;
+      const pass2 = document.getElementById('reg-password2').value;
+      const err = document.getElementById('reg-error');
+      const ok = document.getElementById('reg-success');
+      err.textContent = ''; ok.textContent = '';
+
+      if (!fio || !pass) { err.textContent = 'Заполните ФИО и пароль.'; return; }
+      if (pass !== pass2) { err.textContent = 'Пароли не совпадают.'; return; }
+      if (code !== ACCESS_CODES[role]) { err.textContent = 'Неверное кодовое слово.'; return; }
+
+      try {
+        const existingUser = await findUserInDB(fio);
+        if (existingUser) { err.textContent = 'Пользователь с таким ФИО уже зарегистрирован.'; return; }
+
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/users`, {
+          method: 'POST',
+          headers: {
+            "apikey": SUPABASE_ANON_KEY,
+            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal"
+          },
+          body: JSON.stringify({
+            fio: fio,
+            role: role,
+            group_name: role === 'student' ? group : null,
+            password: pass,
+            is_starosta: false
+          })
+        });
+
+        if (res.ok) {
+          ok.textContent = 'Регистрация успешна! Теперь войдите.';
+          showToast('Регистрация успешна!', 'success');
+          setTimeout(() => switchTab('login'), 1200);
+        } else {
+          const errorData = await res.json();
+          console.error("Ошибка регистрации:", errorData);
+          err.textContent = 'Ошибка при регистрации. Проверьте консоль (F12).';
+        }
+      } catch (e) {
+        console.error(e);
+        err.textContent = 'Ошибка сети. Проверьте подключение.';
+      }
+    }
+
+    async function doLogin() {
+      const fio = document.getElementById('login-fio').value.trim();
+      const pass = document.getElementById('login-password').value;
+      const remember = document.getElementById('remember').checked;
+      const err = document.getElementById('login-error');
+      err.textContent = 'Проверка...';
+
+      try {
+        const user = await findUserInDB(fio);
+        if (!user) { err.textContent = 'Пользователь не найден.'; return; }
+        if (user.password !== pass) { err.textContent = 'Неверный пароль.'; return; }
+
+        const current = { fio: user.fio, role: user.role, group: user.group_name };
+        if (remember) saveToStorage('currentUser', current);
+        else sessionStorage.setItem('currentUser', JSON.stringify(current));
+
+        showToast('Вход выполнен!', 'success');
+        setTimeout(() => window.location.href = 'index.html', 500);
+      } catch (e) {
+        console.error("Ошибка входа:", e);
+        err.textContent = 'Ошибка подключения к базе.';
+      }
+    }
+
+    (function checkAuth() {
+      const cur = getCurrentUser();
+      if (cur) window.location.href = 'index.html';
+    })();
+
+    applyLanguage();
+  </script>
+</body>
+</html>

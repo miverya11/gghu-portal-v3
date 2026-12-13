@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Успеваемость — Портал ГГУ</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .student-layout { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 768px) { .student-layout { grid-template-columns: 200px 1fr; } }
+    .avg-card { background: var(--primary-red); color: white; border-radius: 8px; padding: 16px; text-align: center; }
+    .avg-card .num { font-size: 2.2rem; font-weight: 700; }
+    .avg-card .lbl { font-size: 0.85rem; opacity: 0.9; }
+    .subject-item { padding: 12px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; cursor: pointer; transition: background 0.2s; }
+    .subject-item:hover { background: var(--gray); }
+    .subject-item.active { border-color: var(--primary-red); background: #fff5f6; }
+    .subject-item .name { font-weight: 600; }
+    .subject-item .teacher { font-size: 0.85rem; color: #666; }
+    .journal-wrap { overflow-x: auto; margin-top: 12px; }
+    .journal-table { border-collapse: collapse; min-width: 100%; font-size: 0.85rem; }
+    .journal-table th, .journal-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: center; white-space: nowrap; }
+    .journal-table th { background: var(--primary-red); color: white; }
+    .journal-table td.name-col { text-align: left; min-width: 180px; }
+    .journal-table td input.mark-input { width: 44px; text-align: center; padding: 4px; margin: 0; }
+    .journal-table td input.type-input { width: 120px; text-align: center; padding: 4px; margin: 0; font-size: 0.8rem; }
+    .journal-table td .del-btn { color: var(--primary-red); cursor: pointer; font-weight: 700; border: none; background: none; font-size: 1rem; }
+    .teacher-controls { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .teacher-controls .btn { flex: 1; min-width: 140px; }
+    .teacher-info { margin-top: 16px; padding: 12px; background: var(--gray); border-radius: 6px; font-size: 0.9rem; }
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: white; border-radius: 8px; padding: 20px; max-width: 480px; width: 100%; }
+    .modal h3 { color: var(--primary-red); margin-bottom: 12px; }
+    .month-select { margin-bottom: 12px; }
+    .schedule-hint { font-size: 0.85rem; color: #666; margin-top: 6px; }
+
+    .header-back-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.2); color: #ffffff;
+      text-decoration: none; font-size: 0.95rem; font-weight: 600;
+      padding: 8px 14px; border-radius: 6px; border: 1px solid #ffffff;
+      transition: background 0.2s; white-space: nowrap;
+    }
+    .header-back-btn:hover { background: rgba(255,255,255,0.35); }
+
+    .toast-container { position: fixed; top: 70px; right: 16px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast { display: flex; align-items: flex-start; gap: 8px; background: #ffffff; color: var(--text-dark); border-left: 4px solid var(--primary-red); border-radius: 6px; padding: 12px 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.18); font-size: 0.9rem; max-width: 320px; opacity: 0; transform: translateX(40px); transition: opacity 0.3s, transform 0.3s; pointer-events: auto; }
+    .toast.show { opacity: 1; transform: translateX(0); }
+    .toast.hide { opacity: 0; transform: translateX(40px); }
+    .toast.success { border-left-color: #2e7d32; }
+    .toast.error { border-left-color: #c62828; }
+
+    .lang-select { background: rgba(255,255,255,0.2); color: white; border: 1px solid white; border-radius: 4px; padding: 4px 8px; font-size: 0.9rem; cursor: pointer; outline: none; }
+    .lang-select option { color: black; }
+
+    /* ==== МОДАЛКА ПРЕДМЕТОВ (2 экрана) ==== */
+    #subjects-modal .modal {
+      max-width: 680px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+    }
+    #subjects-modal .modal h3 { flex-shrink: 0; margin-bottom: 8px; }
+    #subjects-modal .modal > * { flex-shrink: 0; }
+
+    .modal-screen { display: none; }
+    .modal-screen.active { display: block; }
+
+    .subj-list-box {
+      max-height: 340px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px;
+      margin-bottom: 10px;
+    }
+    .subj-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      border-radius: 4px;
+      transition: background 0.15s;
+    }
+    .subj-row:last-child { border-bottom: none; }
+    .subj-row:hover { background: #f3f3f3; }
+    .subj-row .name { font-weight: 600; font-size: 0.9rem; }
+    .subj-row .teacher { font-size: 0.8rem; color: #666; }
+    .subj-row .arrow { color: var(--primary-red); font-weight: 700; font-size: 1.1rem; }
+
+    /* Экран 2 */
+    .subj-section {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      margin-top: 10px;
+      background: #fafafa;
+    }
+    .subj-section h5 { color: var(--primary-red); font-size: 0.9rem; margin-bottom: 6px; }
+    .subj-section .subj-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 0.85rem;
+    }
+    .subj-section .subj-item:last-child { border-bottom: none; }
+    .subj-section .subj-item .txt { flex: 1; }
+    .subj-section .subj-item .file-link {
+      color: var(--primary-red);
+      font-size: 0.8rem;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .subj-section .subj-item .del-mini {
+      color: var(--primary-red);
+      cursor: pointer;
+      font-weight: 700;
+      border: none;
+      background: none;
+      font-size: 1rem;
+    }
+    .subj-section .add-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .subj-section .add-row input[type="text"],
+    .subj-section .add-row textarea {
+      flex: 1;
+      margin: 0;
+      padding: 6px 8px;
+      font-size: 0.85rem;
+      min-width: 120px;
+    }
+    .subj-section .add-row textarea { min-height: 50px; resize: vertical; }
+    .subj-section .add-row input[type="file"] { display: none; }
+    .subj-section .add-row label.file-label {
+      background: var(--primary-red);
+      color: white;
+      border-radius: 4px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+    }
+    .subj-section .add-row .btn { padding: 6px 10px; font-size: 0.85rem; flex: none; }
+    .file-name-shown { font-size: 0.75rem; color: #666; margin-top: 4px; width: 100%; }
+
+    .back-to-list-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+      color: var(--text-dark);
+    }
+    .back-to-list-btn:hover { background: var(--gray); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 data-i18n="grades_title">Успеваемость</h1>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <select class="lang-select" id="lang-switcher" onchange="changeLang(this.value)">
+        <option value="ru">🇷🇺 Русский</option>
+        <option value="be">🇧🇾 Беларуская</option>
+        <option value="en">🇬🇧 English</option>
+        <option value="fr">🇫🇷 Français</option>
+        <option value="tk">🇹🇲 Türkmen</option>
+      </select>
+      <a href="index.html" class="header-back-btn" data-i18n="btn_back">← Назад</a>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="student-view" style="display:none;">
+      <div class="student-layout">
+        <div class="avg-card">
+          <div class="num" id="avg-num">—</div>
+          <div class="lbl" data-i18n="avg_past">Средний балл за прошлый семестр</div>
+        </div>
+        <div class="card">
+          <h2 data-i18n="subjects_title">Предметы</h2>
+          <div id="subjects-list"></div>
+          <div id="journal-student"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="teacher-view" style="display:none;">
+      <div class="card">
+        <h2 data-i18n="journal_title">Журнал</h2>
+        <label data-i18n="group_label">Группа</label>
+        <select id="t-group" onchange="onGroupChange()"></select>
+        <label data-i18n="subject_label">Предмет</label>
+        <select id="t-subject" onchange="onSubjectChange()"></select>
+
+        <label style="margin-top:10px;" data-i18n="month_label">Месяц</label>
+        <select id="t-month" class="month-select" onchange="renderTeacherJournal()">
+          <option value="2026-09">Сентябрь 2026</option>
+          <option value="2026-10">Октябрь 2026</option>
+          <option value="2026-11">Ноябрь 2026</option>
+          <option value="2026-12">Декабрь 2026</option>
+        </select>
+        <div class="schedule-hint" id="schedule-hint"></div>
+      </div>
+
+      <div class="card">
+        <div id="teacher-journal"></div>
+        <div class="teacher-controls">
+          <button class="btn" onclick="saveTeacherJournal()" data-i18n="save_table">Изменить таблицу</button>
+          <button class="btn" onclick="openNotifyModal()" data-i18n="notify_all">📢 Отправить всем уведомление</button>
+          <button class="btn" onclick="openSubjectsModal()">📚 Управление предметами</button>
+        </div>
+        <div class="teacher-info" id="teacher-info"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="notify-modal">
+    <div class="modal">
+      <h3 data-i18n="notify_group">Уведомление группе</h3>
+      <label data-i18n="message_text">Текст сообщения</label>
+      <textarea id="notify-text" rows="4" placeholder="Например: Завтра лаба, не забудьте тетради"></textarea>
+      <div style="display:flex; gap:10px; margin-top:12px;">
+        <button class="btn" onclick="sendNotify()" data-i18n="send">Отправить</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('notify-modal').classList.remove('open')" data-i18n="cancel">Отмена</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="subjects-modal">
+    <div class="modal">
+      <h3>Мои предметы — <span id="subj-teacher-label"></span></h3>
+
+      <!-- ЭКРАН 1: только предметы этого преподавателя -->
+      <div class="modal-screen active" id="subj-screen-list">
+        <p style="font-size:0.85rem; color:#666; margin-bottom:8px;">
+          Нажмите на предмет, чтобы управлять материалами.
+        </p>
+        <div class="subj-list-box" id="subj-list"></div>
+        <div style="display:flex; gap:10px; margin-top:12px;">
+          <button class="btn btn-secondary" onclick="closeSubjectsModal()">Закрыть</button>
+        </div>
+      </div>
+
+      <!-- ЭКРАН 2: материалы -->
+      <div class="modal-screen" id="subj-screen-detail">
+        <h4 style="color:var(--primary-red); margin-bottom:6px;" id="detail-title"></h4>
+        <div id="detail-body"></div>
+
+        <div style="display:flex; gap:10px; margin-top:12px;">
+          <button class="btn btn-secondary" onclick="showScreen('list')">← К списку</button>
+          <button class="btn" onclick="closeSubjectsModal()">Закрыть</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="i18n.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const user = getCurrentUser();
+    if (!user) window.location.href = 'login.html';
+
+    const currentLang = localStorage.getItem('site_lang') || 'ru';
+    document.getElementById('lang-switcher').value = currentLang;
+    function changeLang(lang) {
+      localStorage.setItem('site_lang', lang);
+      applyLanguage();
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const icons = { info: 'ℹ️', success: '✅', error: '❌' };
+      const toast = document.createElement('div');
+      toast.className = 'toast ' + type;
+      toast.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${message}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.add('show'));
+      setTimeout(() => {
+        toast.classList.remove('show');
+        toast.classList.add('hide');
+        setTimeout(() => toast.remove(), 400);
+      }, 3000);
+    }
+
+    function getJournal(group, subject) {
+      const key = 'journal_' + group + '_' + subject;
+      return loadFromStorage(key) || { dates: [], rows: [] };
+    }
+    function saveJournal(group, subject, journal) {
+      saveToStorage('journal_' + group + '_' + subject, journal);
+    }
+
+    // ==== СТУДЕНТ ====
+    if (user.role === 'student') {
+      document.getElementById('student-view').style.display = 'block';
+      const group = user.group;
+      const avg = DATA.pastAvg[group]?.[user.fio] ?? '—';
+      document.getElementById('avg-num').textContent = avg;
+
+      const subjects = getSubjects(group);
+      const list = document.getElementById('subjects-list');
+      subjects.forEach((s) => {
+        const div = document.createElement('div');
+        div.className = 'subject-item';
+        div.innerHTML = `<div class="name">${s.name}</div><div class="teacher">${s.teacher}</div>`;
+        div.onclick = () => showStudentJournal(group, s.name, div);
+        list.appendChild(div);
+      });
+    }
+
+    function showStudentJournal(group, subject, el) {
+      document.querySelectorAll('.subject-item').forEach(d => d.classList.remove('active'));
+      el.classList.add('active');
+      const journal = getJournal(group, subject);
+      const wrap = document.getElementById('journal-student');
+
+      if (!journal.dates.length) {
+        wrap.innerHTML = '<p style="margin-top:12px;">По этому предмету занятий пока нет.</p>';
+        return;
+      }
+
+      const myRow = journal.rows.find(r => r.student === user.fio);
+      let html = '<div class="journal-wrap"><table class="journal-table"><thead>';
+      html += '<tr><th rowspan="2">Студент</th>';
+      journal.dates.forEach(d => html += `<th>${d.date}</th>`);
+      html += '</tr><tr>';
+      journal.dates.forEach(d => html += `<th>${d.type || '—'}</th>`);
+      html += '</tr></thead><tbody>';
+
+      if (myRow) {
+        html += `<tr><td class="name-col">${myRow.student}</td>`;
+        journal.dates.forEach(d => {
+          const mark = myRow.marks[d.date] || '—';
+          html += `<td>${mark}</td>`;
+        });
+        html += '</tr>';
+      } else {
+        html += `<tr><td class="name-col">${user.fio}</td>`;
+        journal.dates.forEach(() => html += `<td>—</td>`);
+        html += '</tr>';
+      }
+      html += '</tbody></table></div>';
+      wrap.innerHTML = html;
+    }
+
+    // ==== ПРЕПОДАВАТЕЛЬ / АДМИН ====
+    if (user.role === 'teacher' || user.role === 'admin') {
+      document.getElementById('teacher-view').style.display = 'block';
+      const tGroup = document.getElementById('t-group');
+      const groups = user.role === 'teacher' && DATA.teacherSubjects[user.fio]
+        ? Object.keys(DATA.teacherSubjects[user.fio])
+        : Object.keys(DATA.students);
+      groups.forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g; opt.textContent = g;
+        tGroup.appendChild(opt);
+      });
+      onGroupChange();
+    }
+
+    function onGroupChange() {
+      const group = document.getElementById('t-group').value;
+      const subjSelect = document.getElementById('t-subject');
+      subjSelect.innerHTML = '';
+      let subjects;
+      if (user.role === 'teacher' && DATA.teacherSubjects[user.fio]?.[group]) {
+        subjects = DATA.teacherSubjects[user.fio][group];
+      } else {
+        subjects = getSubjects(group).map(s => s.name);
+      }
+      subjects.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s; opt.textContent = s;
+        subjSelect.appendChild(opt);
+      });
+      onSubjectChange();
+    }
+
+    function onSubjectChange() {
+      const group = document.getElementById('t-group').value;
+      const subject = document.getElementById('t-subject').value;
+      const hint = document.getElementById('schedule-hint');
+      const days = getTeachingDays(group, subject);
+      if (days.length) {
+        hint.textContent = 'Предмет ведётся: ' + days.join(', ');
+      } else {
+        hint.textContent = 'В расписании преподавателя этот предмет у группы не найден.';
+      }
+      renderTeacherJournal();
+    }
+
+    function getTeachingDays(group, subject) {
+      const sch = (loadFromStorage('teacherSchedule_' + user.fio) || DATA.teacherSchedule[user.fio] || []);
+      const days = sch
+        .filter(s => s.group === group && s.subject === subject)
+        .map(s => s.day);
+      return [...new Set(days)];
+    }
+
+    function generateDatesForMonth(monthStr, weekDays) {
+      const [year, month] = monthStr.split('-').map(Number);
+      const dayMap = {
+        "Понедельник": 1, "Вторник": 2, "Среда": 3,
+        "Четверг": 4, "Пятница": 5, "Суббота": 6
+      };
+      const targetDays = weekDays.map(d => dayMap[d]).filter(Boolean);
+      const dates = [];
+      const daysInMonth = new Date(year, month, 0).getDate();
+      for (let d = 1; d <= daysInMonth; d++) {
+        const date = new Date(year, month - 1, d);
+        if (targetDays.includes(date.getDay())) {
+          const iso = `${year}-${String(month).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+          dates.push(iso);
+        }
+      }
+      return dates;
+    }
+
+    function renderTeacherJournal() {
+      const group = document.getElementById('t-group').value;
+      const subject = document.getElementById('t-subject').value;
+      const month = document.getElementById('t-month').value;
+      if (!group || !subject || !month) return;
+
+      const journal = getJournal(group, subject);
+      const students = DATA.students[group] || [];
+      const wrap = document.getElementById('teacher-journal');
+
+      if (!journal.rows.length) {
+        journal.rows = students.map(s => ({ student: s, marks: {} }));
+      } else {
+        students.forEach(s => {
+          if (!journal.rows.find(r => r.student === s)) {
+            journal.rows.push({ student: s, marks: {} });
+          }
+        });
+      }
+
+      const teachingDays = getTeachingDays(group, subject);
+      const generatedDates = generateDatesForMonth(month, teachingDays);
+
+      const removedKey = 'removedDates_' + group + '_' + subject;
+      const removedDates = loadFromStorage(removedKey) || [];
+
+      const otherMonths = journal.dates.filter(d => !d.date.startsWith(month));
+      const currentMonthExisting = journal.dates.filter(d => d.date.startsWith(month));
+
+      const finalCurrent = [];
+      generatedDates.forEach(dateStr => {
+        if (removedDates.includes(dateStr)) return;
+        const existing = currentMonthExisting.find(d => d.date === dateStr);
+        if (existing) finalCurrent.push(existing);
+        else finalCurrent.push({ date: dateStr, type: "Практическое" });
+      });
+
+      journal.dates = [...otherMonths, ...finalCurrent];
+      journal.dates.sort((a, b) => a.date.localeCompare(b.date));
+      saveJournal(group, subject, journal);
+
+      let html = '<div class="journal-wrap"><table class="journal-table"><thead>';
+      html += '<tr><th rowspan="2">Студент</th>';
+      finalCurrent.forEach(d => {
+        html += `<th>${d.date.slice(8)}.${d.date.slice(5,7)} 
+          <button class="del-btn" title="Удалить дату" 
+          onclick="deleteDate('${group}','${subject}','${d.date}')">✕</button></th>`;
+      });
+      html += '</tr><tr>';
+      finalCurrent.forEach(d => {
+        html += `<th><input type="text" class="type-input" value="${d.type || ''}" 
+          onchange="updateDateType('${group}','${subject}','${d.date}', this.value)" 
+          placeholder="Тип занятия"></th>`;
+      });
+      html += '</tr></thead><tbody>';
+
+      journal.rows.forEach((row, ri) => {
+        html += `<tr><td class="name-col">${row.student}</td>`;
+        finalCurrent.forEach(d => {
+          html += `<td><input type="text" class="mark-input" value="${row.marks[d.date] || ''}" 
+            onchange="updateMark('${group}','${subject}',${ri},'${d.date}', this.value)"></td>`;
+        });
+        html += '</tr>';
+      });
+      html += '</tbody></table></div>';
+      wrap.innerHTML = html;
+
+      const sch = (loadFromStorage('teacherSchedule_' + user.fio) || DATA.teacherSchedule[user.fio] || []);
+      const my = sch.filter(s => s.group === group && s.subject === subject);
+      if (my.length) {
+        document.getElementById('teacher-info').innerHTML = '<strong>Когда ведёт:</strong><br>' +
+          my.map(s => `${s.day}, ${s.time} — ауд. ${s.room}`).join('<br>');
+      } else {
+        document.getElementById('teacher-info').textContent = '';
+      }
+    }
+
+    function updateDateType(group, subject, date, value) {
+      const journal = getJournal(group, subject);
+      const d = journal.dates.find(x => x.date === date);
+      if (d) { d.type = value; saveJournal(group, subject, journal); }
+    }
+
+    function updateMark(group, subject, rowIndex, date, value) {
+      const journal = getJournal(group, subject);
+      if (journal.rows[rowIndex]) {
+        journal.rows[rowIndex].marks[date] = value;
+        saveJournal(group, subject, journal);
+      }
+    }
+
+    function deleteDate(group, subject, date) {
+      if (!confirm('Удалить эту дату и все оценки за неё?')) return;
+      const journal = getJournal(group, subject);
+      journal.dates = journal.dates.filter(d => d.date !== date);
+      journal.rows.forEach(r => { delete r.marks[date]; });
+      saveJournal(group, subject, journal);
+
+      const removedKey = 'removedDates_' + group + '_' + subject;
+      const removedDates = loadFromStorage(removedKey) || [];
+      if (!removedDates.includes(date)) removedDates.push(date);
+      saveToStorage(removedKey, removedDates);
+
+      renderTeacherJournal();
+      showToast('Дата удалена.', 'success');
+    }
+
+    function saveTeacherJournal() {
+      const group = document.getElementById('t-group').value;
+      const subject = document.getElementById('t-subject').value;
+      addNotification(group, `Обновлён журнал по «${subject}». Проверьте оценки.`);
+      showToast('Таблица сохранена. Уведомление отправлено группе.', 'success');
+    }
+
+    function openNotifyModal() {
+      document.getElementById('notify-modal').classList.add('open');
+    }
+    function sendNotify() {
+      const text = document.getElementById('notify-text').value.trim();
+      if (!text) return;
+      const group = document.getElementById('t-group').value;
+      addNotification(group, text);
+      document.getElementById('notify-text').value = '';
+      document.getElementById('notify-modal').classList.remove('open');
+      showToast('Уведомление отправлено группе ' + group, 'success');
+    }
+
+    // ==== МОДАЛКА «МОИ ПРЕДМЕТЫ» ====
+    function openSubjectsModal() {
+      const ts = DATA.teacherSubjects[user.fio] || {};
+      if (!Object.keys(ts).length) {
+        showToast('У вас нет закреплённых предметов.', 'error');
+        return;
+      }
+      document.getElementById('subj-teacher-label').textContent = user.fio;
+      showScreen('list');
+      renderTeacherSubjectsList();
+      document.getElementById('subjects-modal').classList.add('open');
+    }
+
+    function closeSubjectsModal() {
+      document.getElementById('subjects-modal').classList.remove('open');
+    }
+
+    function showScreen(name) {
+      document.querySelectorAll('#subjects-modal .modal-screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('subj-screen-' + name).classList.add('active');
+    }
+
+    // Экран 1: только предметы этого преподавателя
+    function renderTeacherSubjectsList() {
+      const box = document.getElementById('subj-list');
+      box.innerHTML = '';
+      const ts = DATA.teacherSubjects[user.fio] || {};
+      Object.keys(ts).forEach(group => {
+        const groupHeader = document.createElement('div');
+        groupHeader.style.cssText = 'font-size:0.8rem; font-weight:700; color:var(--primary-red); padding:6px 8px; text-transform:uppercase;';
+        groupHeader.textContent = 'Группа ' + group;
+        box.appendChild(groupHeader);
+
+        ts[group].forEach(subjName => {
+          const row = document.createElement('div');
+          row.className = 'subj-row';
+          row.innerHTML = `
+            <div>
+              <div class="name">${subjName}</div>
+              <div class="teacher">${user.fio}</div>
+            </div>
+            <span class="arrow">→</span>
+          `;
+          row.addEventListener('click', () => openSubjectDetail(subjName, group));
+          box.appendChild(row);
+        });
+      });
+      if (!box.children.length) {
+        box.innerHTML = '<p style="color:#888; padding:10px;">У вас нет закреплённых предметов.</p>';
+      }
+    }
+
+    // Экран 2: материалы
+    function openSubjectDetail(subjectName, group) {
+      document.getElementById('detail-title').textContent = subjectName + ' — ' + group;
+      const subj = getSubjects(group).find(s => s.name === subjectName);
+      if (!subj) {
+        document.getElementById('detail-body').innerHTML = '<p style="color:#888;">Предмет не найден в группе.</p>';
+        showScreen('detail');
+        return;
+      }
+      const body = document.getElementById('detail-body');
+      body.innerHTML = '';
+      body.appendChild(buildSection('Литература', subj.literature || [], group, subjectName, 'literature'));
+      body.appendChild(buildSection('Лабораторные', subj.labs || [], group, subjectName, 'labs'));
+      body.appendChild(buildSection('Вопросы к экзамену', subj.examQuestions || [], group, subjectName, 'examQuestions'));
+      showScreen('detail');
+    }
+
+    // Секция с добавлением/удалением и файлами
+    function buildSection(title, items, group, subjectName, field) {
+      const wrap = document.createElement('div');
+      wrap.className = 'subj-section';
+
+      const h = document.createElement('h5');
+      h.textContent = title;
+      wrap.appendChild(h);
+
+      const listBox = document.createElement('div');
+      items.forEach((it, idx) => {
+        const item = document.createElement('div');
+        item.className = 'subj-item';
+        item.innerHTML = `
+          <span class="txt">${it.name}${it.file ? ` <span class="file-link">📎 ${it.file.name}</span>` : ''}</span>
+          <button class="del-mini">✕</button>
+        `;
+        const del = item.querySelector('.del-mini');
+        del.addEventListener('click', () => {
+          removeItemFromSubject(group, subjectName, field, idx);
+          openSubjectDetail(subjectName, group);
+        });
+        const fileLink = item.querySelector('.file-link');
+        if (fileLink && it.file) {
+          fileLink.addEventListener('click', () => downloadFile(it.file));
+        }
+        listBox.appendChild(item);
+      });
+      wrap.appendChild(listBox);
+
+      const addRow = document.createElement('div');
+      addRow.className = 'add-row';
+
+      const isExam = field === 'examQuestions';
+      const input = document.createElement(isExam ? 'textarea' : 'input');
+      if (!isExam) input.type = 'text';
+      input.placeholder = isExam ? 'Текст вопроса' : 'Название / описание';
+      addRow.appendChild(input);
+
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = '.pdf,.doc,.docx,.txt,.png,.jpg,.jpeg';
+      addRow.appendChild(fileInput);
+
+      const fileLabel = document.createElement('label');
+      fileLabel.className = 'file-label';
+      fileLabel.textContent = '📎 Файл';
+      fileLabel.appendChild(fileInput);
+      addRow.appendChild(fileLabel);
+
+      const addBtn = document.createElement('button');
+      addBtn.className = 'btn';
+      addBtn.textContent = 'Добавить';
+      addRow.appendChild(addBtn);
+
+      const fileNameShown = document.createElement('div');
+      fileNameShown.className = 'file-name-shown';
+      addRow.appendChild(fileNameShown);
+
+      fileInput.addEventListener('change', () => {
+        fileNameShown.textContent = fileInput.files[0] ? '📎 ' + fileInput.files[0].name : '';
+      });
+
+      addBtn.addEventListener('click', async () => {
+        const text = input.value.trim();
+        const file = fileInput.files[0] || null;
+        if (!text && !file) {
+          showToast('Введите текст или прикрепите файл.', 'error');
+          return;
+        }
+        await addItemToSubject(group, subjectName, field, text || 'Файл', file);
+        openSubjectDetail(subjectName, group);
+      });
+
+      wrap.appendChild(addRow);
+      return wrap;
+    }
+
+    async function addItemToSubject(group, subjectName, field, text, file) {
+      const list = getSubjects(group);
+      const subj = list.find(s => s.name === subjectName);
+      if (!subj) return;
+      let fileData = null;
+      if (file) {
+        if (file.size > 2 * 1024 * 1024) {
+          showToast('Файл больше 2 МБ. Выберите меньший.', 'error');
+          return;
+        }
+        fileData = await readFileAsBase64(file);
+      }
+      if (!subj[field]) subj[field] = [];
+      subj[field].push({ name: text, file: fileData ? { name: file.name, type: file.type, data: fileData } : null });
+      saveSubjects(group, list);
+      const labels = { literature: 'Литература', labs: 'Лабораторные', examQuestions: 'Вопросы к экзамену' };
+      showToast('Добавлено в «' + (labels[field] || field) + '».', 'success');
+    }
+
+    function removeItemFromSubject(group, subjectName, field, index) {
+      const list = getSubjects(group);
+      const subj = list.find(s => s.name === subjectName);
+      if (!subj || !subj[field]) return;
+      subj[field].splice(index, 1);
+      saveSubjects(group, list);
+      showToast('Удалено.', 'success');
+    }
+
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function downloadFile(file) {
+      const a = document.createElement('a');
+      a.href = file.data;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    applyLanguage();
+  </script>
+</body>
+</html>

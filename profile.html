@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Профиль — Портал ГГУ</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .profile-card { text-align: center; }
+    .avatar {
+      width: 100px; height: 100px;
+      border-radius: 50%;
+      background: var(--primary-red);
+      color: white;
+      font-size: 2.2rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 12px;
+      overflow: hidden;
+      border: 3px solid #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .avatar-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .avatar-actions .btn { font-size: 0.85rem; padding: 6px 12px; }
+    .avatar-actions .btn-secondary { background: #f0f0f0; color: var(--text-dark); border: 1px solid var(--border); }
+    .profile-card h2 { color: var(--primary-red); }
+    .profile-info { text-align: left; margin-top: 16px; }
+    .profile-info .row { padding: 8px 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 12px; }
+    .profile-info .row .label { color: #888; font-size: 0.9rem; }
+    .profile-info .row .value { font-weight: 600; text-align: right; }
+    .starosta-badge { display: inline-block; background: var(--primary-red); color: white; font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }
+    .rating-box { margin-top: 16px; padding: 12px; background: #fff8f8; border-left: 4px solid var(--primary-red); border-radius: 4px; }
+    .rating-box h3 { color: var(--primary-red); font-size: 1rem; margin-bottom: 8px; }
+    .rating-list { margin-top: 8px; font-size: 0.85rem; color: #555; }
+    .rating-list .item { padding: 4px 0; border-bottom: 1px dashed var(--border); }
+  </style>
+</head>
+<body>
+  <header>
+  <h1>Профиль</h1>
+  <a href="index.html" class="header-back-btn">← Назад</a>
+</header>
+
+  <div class="container" style="max-width: 600px;">
+    <div class="card profile-card" id="profile-content">
+      <p>Загрузка...</p>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script>
+    const user = getCurrentUser();
+    if (!user) window.location.href = 'login.html';
+
+    const params = new URLSearchParams(window.location.search);
+    const fio = params.get('fio');
+    if (!fio) {
+      document.getElementById('profile-content').innerHTML = '<p>Профиль не найден.</p>';
+      throw new Error('no fio');
+    }
+
+    const p = DATA.profiles[fio];
+    if (!p) {
+      document.getElementById('profile-content').innerHTML = '<p>Пользователь не найден.</p>';
+      throw new Error('not found');
+    }
+
+    const initials = fio.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    const savedAvatar = getAvatar(fio);
+    const avatarHtml = savedAvatar
+      ? `<img src="${savedAvatar}" alt="avatar">`
+      : initials;
+
+    const ratings = getUserRatings(fio);
+    const avgRating = ratings.length
+      ? (ratings.reduce((s, r) => s + r.rating, 0) / ratings.length).toFixed(1)
+      : '—';
+
+    let html = `
+      <div class="avatar">${avatarHtml}</div>
+      ${fio === user.fio ? `
+        <div class="avatar-actions">
+          <label class="btn" style="cursor:pointer;">
+            📷 Загрузить фото
+            <input type="file" accept="image/*" style="display:none;" onchange="uploadAvatar(event)">
+          </label>
+          ${savedAvatar ? `<button class="btn btn-secondary" onclick="deleteAvatar()">🗑 Удалить фото</button>` : ''}
+        </div>
+      ` : ''}
+      <h2>${fio}${p.isStarosta ? '<span class="starosta-badge">Староста</span>' : ''}</h2>
+      <p style="color:#666;">${p.post}${p.group ? ' • группа ' + p.group : ''}</p>
+      <div class="profile-info">
+        <div class="row"><span class="label">Email</span><span class="value">${p.email || '—'}</span></div>
+        <div class="row"><span class="label">Телефон</span><span class="value">${p.phone || '—'}</span></div>
+        ${p.kurator ? `<div class="row"><span class="label">Куратор</span><span class="value">${p.kurator}</span></div>` : ''}
+        <div class="row"><span class="label">О себе</span><span class="value" style="font-weight:400; text-align:right; max-width:60%;">${p.about || '—'}</span></div>
+        <div class="row"><span class="label">Средняя оценка</span><span class="value">${avgRating}</span></div>
+      </div>
+    `;
+
+    if (fio !== user.fio) {
+      html += `<a href="messenger.html" class="btn" style="margin-top:16px; display:inline-block;">💬 Написать</a>`;
+    }
+
+    if ((user.role === 'teacher' || user.role === 'admin') && p.role === 'student') {
+      html += `
+        <div class="rating-box">
+          <h3>Поставить оценку студенту</h3>
+          <label>Оценка (1–10)</label>
+          <input type="number" id="r-rating" min="1" max="10">
+          <label>Комментарий (необязательно)</label>
+          <input type="text" id="r-comment" placeholder="Например: активная работа">
+          <button class="btn" style="margin-top:8px;" onclick="submitRating('${fio}')">Поставить</button>
+          <p id="r-msg" style="margin-top:6px;"></p>
+        </div>`;
+    }
+
+    if (ratings.length) {
+      html += `<div class="rating-list"><b>История оценок:</b>`;
+      ratings.slice().reverse().forEach(r => {
+        html += `<div class="item">${r.rating}/10 — ${r.from} (${r.date})${r.comment ? ' • ' + r.comment : ''}</div>`;
+      });
+      html += `</div>`;
+    }
+
+    document.getElementById('profile-content').innerHTML = html;
+
+    async function uploadAvatar(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) { alert('Выберите изображение.'); return; }
+      if (file.size > 10 * 1024 * 1024) { alert('Максимум 10 МБ.'); return; }
+      try {
+        const dataUrl = await resizeImage(file, 200);
+        saveAvatar(fio, dataUrl);
+        location.reload();
+      } catch (e) {
+        console.error(e);
+        alert('Не удалось загрузить.');
+      }
+    }
+
+    function deleteAvatar() {
+      if (!confirm('Удалить фото профиля?')) return;
+      removeAvatar(fio);
+      location.reload();
+    }
+
+    function submitRating(toFio) {
+      const rating = parseInt(document.getElementById('r-rating').value);
+      const comment = document.getElementById('r-comment').value.trim();
+      const msg = document.getElementById('r-msg');
+      if (!rating || rating < 1 || rating > 10) {
+        msg.style.color = 'red';
+        msg.textContent = 'Оценка должна быть от 1 до 10.';
+        return;
+      }
+      addUserRating(toFio, user.fio, rating, comment);
+      msg.style.color = 'green';
+      msg.textContent = 'Оценка сохранена.';
+      setTimeout(() => location.reload(), 800);
+    }
+  </script>
+</body>
+</html>

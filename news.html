@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Новость — Портал ГГУ</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .news-full .date { font-size: 0.85rem; color: #888; margin-bottom: 8px; }
+    .news-full .title { font-size: 1.4rem; font-weight: 700; color: var(--primary-red); margin-bottom: 16px; }
+    .news-full .text { font-size: 1rem; line-height: 1.6; color: var(--text-dark); }
+    .news-full .tags { margin-top: 16px; }
+    .tag { display: inline-block; background: var(--gray); color: #666; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; margin-right: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Новость</h1>
+  </header>
+<div class="container" style="max-width: 700px;">
+    <a href="index.html" class="header-back-btn">← Назад</a>
+    </div>
+
+  <div class="container" style="max-width: 700px;">
+    <div class="card news-full" id="news-content">
+      <p>Загрузка...</p>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const id = parseInt(params.get('id'));
+    
+    if (!id) {
+      document.getElementById('news-content').innerHTML = '<p>Новость не найдена.</p>';
+    } else {
+      const newsItem = DATA.news.find(n => n.id === id);
+      if (!newsItem) {
+        document.getElementById('news-content').innerHTML = '<p>Новость не найдена.</p>';
+      } else {
+        document.getElementById('news-content').innerHTML = `
+          <div class="date">${newsItem.date}</div>
+          <div class="title">${newsItem.title}</div>
+          <div class="text">${newsItem.text}</div>
+          <div class="tags">${(newsItem.tags || []).map(t => `<span class="tag">#${t}</span>`).join('')}</div>
+        `;
+      }
+    }
+  </script>
+</body>
+</html>

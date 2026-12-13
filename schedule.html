@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Расписание — Портал ГГУ</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .day-title { background: var(--primary-red); color: white; padding: 8px 12px; border-radius: 6px; margin: 16px 0 8px; font-size: 1rem; }
+    .lesson { display: flex; gap: 12px; padding: 10px; border-bottom: 1px solid var(--border); align-items: flex-start; }
+    .lesson:last-child { border-bottom: none; }
+    .lesson .time { font-weight: 700; color: var(--primary-red); min-width: 60px; }
+    .lesson .info { flex: 1; }
+    .lesson .subject { font-weight: 600; }
+    .lesson .meta { font-size: 0.85rem; color: #666; }
+    .lesson .del-btn { color: var(--primary-red); cursor: pointer; font-weight: 700; border: none; background: none; font-size: 1.1rem; padding: 0 6px; }
+    .edit-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+    .edit-row input, .edit-row select { flex: 1; min-width: 120px; }
+
+    /* Кнопка назад */
+    .header-back-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.2); color: #ffffff;
+      text-decoration: none; font-size: 0.95rem; font-weight: 600;
+      padding: 8px 14px; border-radius: 6px; border: 1px solid #ffffff;
+      transition: background 0.2s; white-space: nowrap;
+    }
+    .header-back-btn:hover { background: rgba(255,255,255,0.35); }
+
+    /* Тосты */
+    .toast-container { position: fixed; top: 70px; right: 16px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast { display: flex; align-items: flex-start; gap: 8px; background: #ffffff; color: var(--text-dark); border-left: 4px solid var(--primary-red); border-radius: 6px; padding: 12px 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.18); font-size: 0.9rem; max-width: 320px; opacity: 0; transform: translateX(40px); transition: opacity 0.3s, transform 0.3s; pointer-events: auto; }
+    .toast.show { opacity: 1; transform: translateX(0); }
+    .toast.hide { opacity: 0; transform: translateX(40px); }
+    .toast.success { border-left-color: #2e7d32; }
+    .toast.error { border-left-color: #c62828; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 data-i18n="schedule_title">Расписание</h1>
+    <a href="index.html" class="header-back-btn" data-i18n="btn_back">← Назад</a>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2 id="title">Расписание</h2>
+      <div id="content"></div>
+
+      <div id="edit-panel" style="display:none; margin-top:16px;">
+        <hr style="margin:16px 0;">
+        <h3 style="color:var(--primary-red); margin-bottom:12px;" data-i18n="edit_schedule">Изменить расписание</h3>
+        <div class="edit-row">
+          <select id="e-group"></select>
+          <select id="e-day">
+            <option>Понедельник</option><option>Вторник</option><option>Среда</option>
+            <option>Четверг</option><option>Пятница</option><option>Суббота</option>
+          </select>
+          <input id="e-time" data-i18n="time_placeholder" placeholder="Время (12:40)">
+          <input id="e-subject" data-i18n="subject_placeholder" placeholder="Предмет">
+          <input id="e-room" data-i18n="room_placeholder" placeholder="Аудитория">
+          <input id="e-teacher" data-i18n="teacher_placeholder" placeholder="Преподаватель">
+          <button class="btn" data-i18n="add" onclick="addLesson()">Добавить</button>
+        </div>
+        <p id="e-msg" style="margin-top:8px;"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="i18n.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const user = getCurrentUser();
+    if (!user) window.location.href = 'login.html';
+
+    // ==== ТОСТ ====
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const icons = { info: 'ℹ️', success: '✅', error: '❌' };
+      const toast = document.createElement('div');
+      toast.className = 'toast ' + type;
+      toast.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${message}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.add('show'));
+      setTimeout(() => {
+        toast.classList.remove('show');
+        toast.classList.add('hide');
+        setTimeout(() => toast.remove(), 400);
+      }, 3000);
+    }
+
+    function getSchedule(group) {
+      return loadFromStorage('schedule_' + group) || DATA.schedule[group] || {};
+    }
+    function saveSchedule(group, sch) {
+      saveToStorage('schedule_' + group, sch);
+    }
+
+    const content = document.getElementById('content');
+    const title = document.getElementById('title');
+    const editPanel = document.getElementById('edit-panel');
+    let currentGroup = null;
+
+    if (user.role === 'student') {
+      title.textContent = 'Расписание — группа ' + user.group;
+      currentGroup = user.group;
+      renderSchedule(user.group);
+    }
+
+    if (user.role === 'teacher' || user.role === 'admin') {
+      title.textContent = 'Расписание';
+      const groupSelect = document.createElement('select');
+      groupSelect.id = 'view-group';
+      groupSelect.style.marginBottom = '16px';
+      Object.keys(DATA.schedule).forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g; opt.textContent = g;
+        groupSelect.appendChild(opt);
+      });
+      groupSelect.onchange = () => {
+        currentGroup = groupSelect.value;
+        renderSchedule(currentGroup);
+      };
+      title.parentNode.insertBefore(groupSelect, content);
+
+      currentGroup = Object.keys(DATA.schedule)[0];
+      renderSchedule(currentGroup);
+
+      editPanel.style.display = 'block';
+      const eGroup = document.getElementById('e-group');
+      Object.keys(DATA.schedule).forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g; opt.textContent = g;
+        eGroup.appendChild(opt);
+      });
+    }
+
+    function renderSchedule(group) {
+      const sch = getSchedule(group);
+      if (!Object.keys(sch).length) {
+        content.innerHTML = '<p>Расписание для этой группы пока не добавлено.</p>';
+        return;
+      }
+      let html = '';
+      const days = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
+      days.forEach(day => {
+        if (!sch[day] || !sch[day].length) return;
+        html += `<div class="day-title">${day}</div>`;
+        sch[day].forEach((l, idx) => {
+          html += `
+            <div class="lesson">
+              <div class="time">${l.time}</div>
+              <div class="info">
+                <div class="subject">${l.subject}</div>
+                <div class="meta">${l.room ? 'Ауд. ' + l.room : ''} ${l.teacher ? '• ' + l.teacher : ''}</div>
+              </div>
+              ${(user.role !== 'student') ? `<button class="del-btn" title="Удалить" onclick="deleteLesson('${group}','${day}',${idx})">✕</button>` : ''}
+            </div>`;
+        });
+      });
+      content.innerHTML = html;
+    }
+
+    function addLesson() {
+      const group = document.getElementById('e-group').value;
+      const day = document.getElementById('e-day').value;
+      const time = document.getElementById('e-time').value.trim();
+      const subject = document.getElementById('e-subject').value.trim();
+      const room = document.getElementById('e-room').value.trim();
+      const teacher = document.getElementById('e-teacher').value.trim();
+      const msg = document.getElementById('e-msg');
+
+      if (!time || !subject) {
+        msg.style.color = 'red';
+        msg.textContent = 'Введите время и предмет.';
+        return;
+      }
+
+      const sch = getSchedule(group);
+      if (!sch[day]) sch[day] = [];
+      sch[day].push({ time, subject, room, teacher });
+      saveSchedule(group, sch);
+
+      addNotification(group, `Добавлено занятие: ${day}, ${time} — ${subject}`);
+
+      msg.style.color = 'green';
+      msg.textContent = 'Занятие добавлено.';
+      document.getElementById('e-time').value = '';
+      document.getElementById('e-subject').value = '';
+      document.getElementById('e-room').value = '';
+      document.getElementById('e-teacher').value = '';
+
+      renderSchedule(group);
+      showToast('Занятие добавлено. Студенты получат уведомление.', 'success');
+    }
+
+    function deleteLesson(group, day, index) {
+      if (!confirm('Удалить эту пару?')) return;
+      const sch = getSchedule(group);
+      const removed = sch[day][index];
+      sch[day].splice(index, 1);
+      if (!sch[day].length) delete sch[day];
+      saveSchedule(group, sch);
+
+      addNotification(group, `Отменено занятие: ${day}, ${removed.time} — ${removed.subject}`);
+
+      renderSchedule(group);
+      showToast('Занятие удалено.', 'success');
+    }
+
+    applyLanguage();
+  </script>
+</body>
+</html>

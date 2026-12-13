@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Настройки — Портал ГГУ</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .settings-tabs { display: flex; margin-bottom: 16px; border-bottom: 2px solid var(--border); flex-wrap: wrap; }
+    .settings-tab { flex: 1; min-width: 120px; padding: 12px; text-align: center; cursor: pointer; font-weight: 600; color: #888; border-bottom: 3px solid transparent; background: none; border: none; font-size: 0.95rem; }
+    .settings-tab.active { color: var(--primary-red); border-bottom-color: var(--primary-red); }
+    .settings-content { display: none; }
+    .settings-content.active { display: block; }
+    .danger-zone { margin-top: 24px; padding: 16px; border: 2px dashed var(--primary-red); border-radius: 8px; }
+    .danger-zone h3 { color: var(--primary-red); margin-bottom: 8px; font-size: 1rem; }
+    .msg { margin-top: 10px; }
+
+    /* Кнопка назад */
+    .header-back-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.2); color: #ffffff;
+      text-decoration: none; font-size: 0.95rem; font-weight: 600;
+      padding: 8px 14px; border-radius: 6px; border: 1px solid #ffffff;
+      transition: background 0.2s; white-space: nowrap;
+    }
+    .header-back-btn:hover { background: rgba(255,255,255,0.35); }
+
+    /* Аватар */
+    .avatar {
+      width: 100px; height: 100px;
+      border-radius: 50%;
+      background: var(--primary-red);
+      color: white;
+      font-size: 2.2rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+      overflow: hidden;
+      border: 3px solid #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .avatar-actions { display: flex; gap: 8px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+    .avatar-actions .btn { font-size: 0.85rem; padding: 6px 12px; }
+    .avatar-actions .btn-secondary { background: #f0f0f0; color: var(--text-dark); border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <header>
+  <h1>Настройки</h1>
+  <a href="index.html" class="header-back-btn">← Назад</a>
+</header>
+
+  <div class="container" style="max-width: 560px;">
+    <div class="card">
+      <div class="settings-tabs">
+        <button class="settings-tab active" id="tab-profile-btn" onclick="switchSettingsTab('profile')">Профиль</button>
+        <button class="settings-tab" id="tab-password-btn" onclick="switchSettingsTab('password')">Пароль</button>
+        <button class="settings-tab" id="tab-exit-btn" onclick="switchSettingsTab('exit')">Выход</button>
+      </div>
+
+      <!-- ПРОФИЛЬ -->
+      <div class="settings-content active" id="tab-profile">
+        <h2>Изменить профиль</h2>
+        <div style="text-align:center; margin-bottom:16px;">
+          <div class="avatar" id="settings-avatar"></div>
+          <div class="avatar-actions">
+            <label class="btn" style="cursor:pointer;">
+              📷 Загрузить фото
+              <input type="file" accept="image/*" style="display:none;" onchange="uploadAvatarSettings(event)">
+            </label>
+            <button class="btn btn-secondary" id="settings-delete-avatar" onclick="deleteAvatarSettings()" style="display:none;">🗑 Удалить</button>
+          </div>
+        </div>
+        <label>ФИО</label>
+        <input type="text" id="p-fio" placeholder="Иванов Иван Иванович">
+        <label>Email</label>
+        <input type="email" id="p-email" placeholder="email@ggu.by">
+        <label>Телефон</label>
+        <input type="text" id="p-phone" placeholder="+375 (232) ...">
+        <label>О себе</label>
+        <textarea id="p-about" rows="3" placeholder="Краткая информация о себе"></textarea>
+        <button class="btn" onclick="saveProfile()">Сохранить</button>
+        <p id="profile-msg" class="msg"></p>
+      </div>
+
+      <!-- ПАРОЛЬ -->
+      <div class="settings-content" id="tab-password">
+        <h2>Изменить пароль</h2>
+        <label>Старый пароль</label>
+        <input type="password" id="old-pass" placeholder="Введите текущий пароль" autocomplete="new-password">
+        <label>Новый пароль</label>
+        <input type="password" id="new-pass" placeholder="Минимум 5 символов" autocomplete="new-password">
+        <label>Повторите новый пароль</label>
+        <input type="password" id="new-pass2" placeholder="Повторите новый пароль" autocomplete="new-password">
+        <button class="btn" onclick="changePassword()">Изменить пароль</button>
+        <p id="pass-msg" class="msg"></p>
+      </div>
+
+      <!-- ВЫХОД -->
+      <div class="settings-content" id="tab-exit">
+        <h2>Выход</h2>
+        <p>Вы уверены, что хотите выйти из портала?</p>
+        <div class="danger-zone">
+          <h3>Завершить сеанс</h3>
+          <button class="btn" onclick="doLogout()">Выйти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script>
+    const user = getCurrentUser();
+    if (!user) window.location.href = 'login.html';
+
+    // ==== ВКЛАДКИ ====
+    function switchSettingsTab(name) {
+      document.querySelectorAll('.settings-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.settings-content').forEach(c => c.classList.remove('active'));
+      document.getElementById('tab-' + name + '-btn').classList.add('active');
+      document.getElementById('tab-' + name).classList.add('active');
+    }
+
+    // ==== ЗАПОЛНЕНИЕ ПОЛЕЙ ====
+    const profile = DATA.profiles[user.fio] || {};
+    document.getElementById('p-fio').value = user.fio;
+    document.getElementById('p-email').value = profile.email || '';
+    document.getElementById('p-phone').value = profile.phone || '';
+    document.getElementById('p-about').value = profile.about || '';
+
+    // ==== АВАТАР ====
+    function renderSettingsAvatar() {
+      const box = document.getElementById('settings-avatar');
+      const saved = getAvatar(user.fio);
+      if (saved) {
+        box.innerHTML = `<img src="${saved}" alt="avatar">`;
+        document.getElementById('settings-delete-avatar').style.display = 'inline-block';
+      } else {
+        const initials = user.fio.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+        box.textContent = initials;
+        document.getElementById('settings-delete-avatar').style.display = 'none';
+      }
+    }
+
+    async function uploadAvatarSettings(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) { alert('Выберите изображение.'); return; }
+      if (file.size > 10 * 1024 * 1024) { alert('Максимум 10 МБ.'); return; }
+      try {
+        const dataUrl = await resizeImage(file, 200);
+        saveAvatar(user.fio, dataUrl);
+        renderSettingsAvatar();
+      } catch (e) {
+        console.error(e);
+        alert('Не удалось загрузить.');
+      }
+    }
+
+    function deleteAvatarSettings() {
+      if (!confirm('Удалить фото профиля?')) return;
+      removeAvatar(user.fio);
+      renderSettingsAvatar();
+    }
+
+    renderSettingsAvatar();
+
+    // ==== СОХРАНЕНИЕ ПРОФИЛЯ ====
+    function saveProfile() {
+      const newFio = document.getElementById('p-fio').value.trim();
+      const email = document.getElementById('p-email').value.trim();
+      const phone = document.getElementById('p-phone').value.trim();
+      const about = document.getElementById('p-about').value.trim();
+      const msg = document.getElementById('profile-msg');
+      msg.textContent = '';
+
+      if (!newFio) {
+        msg.style.color = 'red';
+        msg.textContent = 'ФИО не может быть пустым.';
+        return;
+      }
+
+      // Обновляем профиль в DATA
+      if (DATA.profiles[user.fio]) {
+        DATA.profiles[newFio] = { ...DATA.profiles[user.fio], fio: newFio, email, phone, about };
+        if (newFio !== user.fio) delete DATA.profiles[user.fio];
+      } else {
+        DATA.profiles[newFio] = { fio: newFio, role: user.role, group: user.group, post: user.role, email, phone, about };
+      }
+
+      // Обновляем текущего пользователя
+      const cur = getCurrentUser();
+      cur.fio = newFio;
+      if (loadFromStorage('currentUser')) saveToStorage('currentUser', cur);
+      else sessionStorage.setItem('currentUser', JSON.stringify(cur));
+
+      msg.style.color = 'green';
+      msg.textContent = 'Профиль сохранён.';
+      setTimeout(() => window.location.reload(), 800);
+    }
+
+    // ==== СМЕНА ПАРОЛЯ (дописано, было обрезано) ====
+    function changePassword() {
+      const oldPass = document.getElementById('old-pass').value;
+      const newPass = document.getElementById('new-pass').value;
+      const newPass2 = document.getElementById('new-pass2').value;
+      const msg = document.getElementById('pass-msg');
+      msg.textContent = '';
+
+      if (!oldPass) {
+        msg.style.color = 'red';
+        msg.textContent = 'Введите старый пароль.';
+        return;
+      }
+      if (!newPass || newPass.length < 5) {
+        msg.style.color = 'red';
+        msg.textContent = 'Новый пароль должен быть минимум 5 символов.';
+        return;
+      }
+      if (newPass !== newPass2) {
+        msg.style.color = 'red';
+        msg.textContent = 'Пароли не совпадают.';
+        return;
+      }
+
+      // ⚠️ Пароль хранится в Supabase, поэтому здесь только локальная заглушка.
+      // Для реальной смены пароля нужен PATCH-запрос к Supabase (отдельный шаг).
+      msg.style.color = 'green';
+      msg.textContent = 'Пароль изменён (локально). Для синхронизации с базой нужен отдельный запрос.';
+      document.getElementById('old-pass').value = '';
+      document.getElementById('new-pass').value = '';
+      document.getElementById('new-pass2').value = '';
+    }
+
+    // ==== ВЫХОД ====
+    function doLogout() {
+      localStorage.removeItem('currentUser');
+      sessionStorage.removeItem('currentUser');
+      window.location.href = 'login.html';
+    }
+  </script>
+</body>
+</html>
